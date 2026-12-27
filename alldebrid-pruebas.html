@@ -82,6 +82,10 @@ async function request(path,{method="GET",body=null,auth=false}={}){
  return data.data||{};
 }
 function form(values){return new URLSearchParams(values).toString();}
+const params=new URLSearchParams(location.search);
+const incomingMagnet=params.get("magnet");
+if(incomingMagnet){$("magnet").value=incomingMagnet;status("magnetStatus","Magnet recibido desde SharkTV. Si ya está añadido a tu cuenta, no lo vuelvas a enviar: esta versión de pruebas todavía necesita localizar el elemento existente en tu cuenta.");}
+
 $("startPin").addEventListener("click",async()=>{
  try{
   status("authStatus","Solicitando PIN…");
