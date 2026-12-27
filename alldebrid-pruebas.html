@@ -133,7 +133,7 @@ $("addMagnet").addEventListener("click",async()=>{
  if(!magnet){status("magnetStatus","Introduce un magnet o infohash.");return;}
  try{
   status("magnetStatus","Enviando magnet…");
-  const d=await request("/v4/magnet/upload",{method:"POST",auth:true,body:form({magnets:magnet})});
+  const d=await request("/v4/magnet/upload",{method:"POST",auth:true,body:form({"magnets[]":magnet})});
   const list=d.magnets||[];
   if(!list.length){status("magnetStatus","AllDebrid no devolvió un magnet. Respuesta: "+JSON.stringify(d));return;}
   const m=list[0];
@@ -176,35 +176,49 @@ $("refreshFiles").addEventListener("click",async()=>{
   entries.forEach((file,i)=>{
    const row=document.createElement("div");row.className="file";
    const title=document.createElement("div");title.textContent=file.name||file.filename||("Archivo "+(i+1));
-   const btn=document.createElement("button");btn.textContent="Abrir con VLC";
+   const directBox=document.createElement("div");
+   directBox.style.marginTop="8px";
+   const directLink=document.createElement("a");
+   directLink.style.display="none";
+   directLink.target="_blank";
+   directLink.rel="noopener";
+   const btn=document.createElement("button");btn.textContent="Obtener enlace directo";
    btn.addEventListener("click",async()=>{
+    btn.disabled=true;btn.textContent="Solicitando enlace…";
     try{
-     const u=await request("/v4/link/unlock",{method:"POST",auth:true,body:form({link:file.link})});
-     const direct=u.link;
-     if(!direct)throw new Error("AllDebrid no devolvió un enlace directo.");
-     let parsed;
-     try { parsed=new URL(direct); } catch { throw new Error("AllDebrid devolvió una URL no válida."); }
-     if(parsed.protocol!=="https:" && parsed.protocol!=="http:") throw new Error("El enlace directo no usa HTTP/HTTPS.");
-     const fallback=encodeURIComponent(parsed.href);
-     const intent="intent://"+parsed.host+parsed.pathname+parsed.search+
-       "#Intent;scheme="+parsed.protocol.slice(0,-1)+
-       ";package=org.videolan.vlc"+
-       ";S.browser_fallback_url="+fallback+";end";
-     status("files","Enlace directo obtenido. Abriendo VLC…");
-     // Navegadores Android reconocen este formato de intent para abrir VLC.
-     window.location.assign(intent);
-     // Deja un enlace manual visible por si el navegador/TV bloquea intents.
-     const fallbackLink=document.createElement("a");
-     fallbackLink.href=parsed.href;
-     fallbackLink.target="_blank";
-     fallbackLink.rel="noopener";
-     fallbackLink.textContent="Si VLC no se abre, pulsa aquí para abrir el enlace directo";
-     fallbackLink.style.display="block";
-     fallbackLink.style.marginTop="10px";
-     row.appendChild(fallbackLink);
-     status("files","Enlace directo preparado. Si VLC no se abre automáticamente, usa el enlace manual que aparece debajo del archivo.");
-    }catch(e){alert("No se pudo preparar la reproducción: "+e.message);}
+     let u=await request("/v4/link/unlock",{method:"POST",auth:true,body:form({link:file.link})});
+     let direct=u.link||"";
+     if(!direct && u.delayed){
+      status("files","AllDebrid está generando el enlace directo…");
+      for(let attempt=0;attempt<36;attempt++){
+       await new Promise(resolve=>setTimeout(resolve,5000));
+       const d=await request("/v4/link/delayed",{method:"POST",auth:true,body:form({id:u.delayed})});
+       if(d.link){direct=d.link;break;}
+       if(d.status===3)throw new Error("AllDebrid no ha podido generar el enlace (delayed status 3).");
+      }
+     }
+     if(!direct)throw new Error("AllDebrid no devolvió link ni un enlace delayed disponible. Respuesta: "+JSON.stringify(u));
+     const parsed=new URL(direct);
+     if(parsed.protocol!=="https:" && parsed.protocol!=="http:")throw new Error("AllDebrid devolvió una URL no válida.");
+     directLink.href=parsed.href;
+     directLink.textContent="Enlace directo listo — pulsar para reproducir";
+     directLink.style.display="inline-block";
+     directBox.appendChild(directLink);
+     btn.textContent="Abrir con VLC";
+     btn.disabled=false;
+     btn.onclick=()=>{
+      const fallback=encodeURIComponent(parsed.href);
+      const intent="intent://"+parsed.host+parsed.pathname+parsed.search+
+       "#Intent;scheme="+parsed.protocol.slice(0,-1)+";package=org.videolan.vlc;S.browser_fallback_url="+fallback+";end";
+      window.location.assign(intent);
+     };
+     status("files","Enlace directo obtenido. Primero puedes pulsar el enlace visible para comprobar la reproducción; el botón abre VLC.");
+    }catch(e){
+     btn.disabled=false;btn.textContent="Reintentar obtener enlace";
+     status("files","No se pudo obtener el enlace directo: "+e.message);
+    }
    });
+   row.append(title,btn,directBox);container.appendChild(row);
    row.append(title,btn);container.appendChild(row);
   });
  }catch(e){status("files","Error consultando archivos: "+e.message);}
