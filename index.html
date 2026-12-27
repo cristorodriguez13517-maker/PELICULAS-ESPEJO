@@ -602,11 +602,20 @@ function mostrarOpcionesTorrent(magnet,title,youtubeUrl){
   yt.title='Esta película no tiene una dirección de YouTube guardada.';
  }
  // AceStream utiliza exclusivamente la dirección magnet del registro.
+ const hasMagnet=typeof magnet==='string'&&/^magnet:\?xt=urn:btih:/i.test(magnet);
  const ace=document.createElement('button');ace.type='button';ace.textContent='▶ Reproducir con AceStream';
- ace.addEventListener('click',()=>{overlay.remove();window.location.href=magnet;});
+ if(hasMagnet){
+  ace.addEventListener('click',()=>{overlay.remove();window.location.href=magnet;});
+ }else{
+  ace.disabled=true;ace.textContent='AceStream (sin dirección disponible)';
+ }
  // AllDebrid genera su propio enlace de reproducción y lo entrega a VLC.
  const ad=document.createElement('button');ad.type='button';ad.className='alt';ad.textContent='▶ AllDebrid / VLC';
- ad.addEventListener('click',()=>{overlay.remove();if(typeof window.iniciarAllDebridEnModal==='function')window.iniciarAllDebridEnModal(magnet,title);else alert('No se ha podido iniciar AllDebrid. Recarga SharkTV.');});
+ if(hasMagnet){
+  ad.addEventListener('click',()=>{overlay.remove();if(typeof window.iniciarAllDebridEnModal==='function')window.iniciarAllDebridEnModal(magnet,title);else alert('No se ha podido iniciar AllDebrid. Recarga SharkTV.');});
+ }else{
+  ad.disabled=true;ad.textContent='AllDebrid / VLC (sin dirección disponible)';
+ }
  const close=document.createElement('button');close.type='button';close.className='close';close.textContent='Cancelar';close.addEventListener('click',()=>overlay.remove());
  box.append(yt,ace,ad,close);overlay.appendChild(box);
  overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});
@@ -661,12 +670,8 @@ function renderMovies() {
         card.href = youtubeSource || '#';
         card.addEventListener('click', event => {
             event.preventDefault();
-            if (isTorrent) {
-                selectMovie(card);
-                mostrarOpcionesTorrent(movie.magnet, getTitle(movie), youtubeSource);
-            } else if (youtubeSource) {
-                abrirSmartTube(youtubeSource);
-            }
+            selectMovie(card);
+            mostrarOpcionesTorrent(movie.magnet || '', getTitle(movie), youtubeSource);
         });
 
         card.dataset.title = getTitle(movie);
