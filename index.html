@@ -580,18 +580,25 @@ function abrirSmartTube(url){
 }
 
 
-function mostrarOpcionesTorrent(magnet,title){
+function mostrarOpcionesTorrent(magnet,title,youtubeUrl){
  const old=document.getElementById('torrentChoiceBackdrop');if(old)old.remove();
  const overlay=document.createElement('div');overlay.id='torrentChoiceBackdrop';overlay.className='torrent-choice-backdrop';
  const box=document.createElement('div');box.className='torrent-choice';
  const h=document.createElement('h2');h.textContent=title||'Reproducir película';
  const p=document.createElement('p');p.textContent='Elige cómo quieres reproducir este contenido.';
+ if(youtubeUrl){
+  const yt=document.createElement('button');yt.textContent='▶ Reproducir con YouTube';
+  yt.addEventListener('click',()=>{overlay.remove();abrirSmartTube(youtubeUrl);});
+  box.append(h,p,yt);
+ }else{
+  box.append(h,p);
+ }
  const ace=document.createElement('button');ace.textContent='▶ Reproducir con AceStream';
  ace.addEventListener('click',()=>{overlay.remove();window.location.href=magnet;});
  const ad=document.createElement('button');ad.className='alt';ad.textContent='▶ AllDebrid / VLC';
  ad.addEventListener('click',()=>{window.location.href='alldebrid-pruebas.html?magnet='+encodeURIComponent(magnet);});
  const close=document.createElement('button');close.className='close';close.textContent='Cancelar';close.addEventListener('click',()=>overlay.remove());
- box.append(h,p,ace,ad,close);overlay.appendChild(box);overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});document.body.appendChild(overlay);
+ box.append(ace,ad,close);overlay.appendChild(box);overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});document.body.appendChild(overlay);
 }
 
 /* CREAR CARÁTULAS */
@@ -623,7 +630,7 @@ function renderMovies() {
         card.className = 'movie';
         card.tabIndex = 0;
         const youtubeSource = getYoutubeUrl(movie);
-        const isTorrent = !youtubeSource && typeof movie.magnet === 'string' && movie.magnet.startsWith('magnet:?xt=urn:btih:');
+        const isTorrent = typeof movie.magnet === 'string' && movie.magnet.startsWith('magnet:?xt=urn:btih:');
         const continueId = String(movie.id || movie.tmdb_id || youtubeSource || movie.magnet);
         card.dataset.id = continueId;
         card.dataset.sourceUrl = youtubeSource || (isTorrent ? movie.magnet : '');
@@ -631,11 +638,11 @@ function renderMovies() {
         card.href = youtubeSource || '#';
         card.addEventListener('click', event => {
             event.preventDefault();
-            if (youtubeSource) {
-                abrirSmartTube(youtubeSource);
-            } else if (isTorrent) {
+            if (isTorrent) {
                 selectMovie(card);
-                mostrarOpcionesTorrent(movie.magnet, getTitle(movie));
+                mostrarOpcionesTorrent(movie.magnet, getTitle(movie), youtubeSource);
+            } else if (youtubeSource) {
+                abrirSmartTube(youtubeSource);
             }
         });
 
