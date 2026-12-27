@@ -210,7 +210,7 @@ $("refreshFiles").addEventListener("click",async()=>{
   walk(f);
   if(!entries.length){container.textContent="AllDebrid no devolvió enlaces de archivo en el formato esperado. Respuesta: "+JSON.stringify(f);return;}
   // Priorizar automáticamente el archivo de vídeo más grande del torrent.
-  const videoExt=/\\.(mkv|mp4|avi|m4v|mov|webm|ts|mpeg|mpg|wmv)$/i;
+  const videoExt=/\.(mkv|mp4|avi|m4v|mov|webm|ts|mpeg|mpg|wmv)$/i;
   entries.sort((a,b)=>{
    const av=videoExt.test(a.name||"")?1:0, bv=videoExt.test(b.name||"")?1:0;
    if(av!==bv)return bv-av;
