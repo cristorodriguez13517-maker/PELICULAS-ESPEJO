@@ -84,7 +84,29 @@ async function request(path,{method="GET",body=null,auth=false}={}){
 function form(values){return new URLSearchParams(values).toString();}
 const params=new URLSearchParams(location.search);
 const incomingMagnet=params.get("magnet");
-if(incomingMagnet){$("magnet").value=incomingMagnet;status("magnetStatus","Magnet recibido desde SharkTV. Si ya está añadido a tu cuenta, no lo vuelvas a enviar: esta versión de pruebas todavía necesita localizar el elemento existente en tu cuenta.");}
+function infohashOf(value){
+ const m=String(value||"").match(/btih:([a-f0-9]{40}|[a-z2-7]{32})/i);
+ return m?m[1].toLowerCase():String(value||"").trim().toLowerCase();
+}
+async function localizarMagnetExistente(){
+ if(!incomingMagnet)return;
+ $("magnet").value=incomingMagnet;
+ if(!key()){status("magnetStatus","Magnet recibido. Conecta primero tu cuenta AllDebrid; después se buscará en los magnets que ya tienes guardados.");return;}
+ try{
+  status("magnetStatus","Buscando este magnet entre los que ya tienes en AllDebrid…");
+  const data=await request("/v4.1/magnet/status",{method:"POST",auth:true});
+  const list=Array.isArray(data.magnets)?data.magnets:[];
+  const wanted=infohashOf(incomingMagnet);
+  const found=list.find(item=>String(item.hash||item.magnet||"").toLowerCase().includes(wanted)||infohashOf(item.magnet)===wanted);
+  if(found){
+   $("magnetId").value=String(found.id);
+   status("magnetStatus","Encontrado en tu cuenta AllDebrid (ID "+found.id+"). No se volverá a subir. Consultando archivos…");
+   $("refreshFiles").click();
+  }else{
+   status("magnetStatus","No aparece entre los magnets actuales de esta cuenta. No se ha subido nada. Si tienes autorización para este contenido y quieres añadirlo, usa el botón de envío manual.");
+  }
+ }catch(e){status("magnetStatus","No se pudo buscar en tu cuenta: "+e.message+". No se ha vuelto a subir el magnet.");}
+}
 
 $("startPin").addEventListener("click",async()=>{
  try{
@@ -112,6 +134,7 @@ async function checkPin(){
    currentPin=null;
    $("pinBox").classList.add("hidden");
    showConnection();
+if(incomingMagnet){localizarMagnetExistente();}
    status("authStatus","¡Cuenta autorizada! La clave queda guardada en este navegador para próximas sesiones.");
    await checkAccount();
   }
