@@ -204,6 +204,33 @@ $("refreshFiles").addEventListener("click",async()=>{
      directLink.textContent="Enlace directo listo — pulsar para reproducir";
      directLink.style.display="inline-block";
      directBox.appendChild(directLink);
+     const copyBtn=document.createElement("button");
+     copyBtn.type="button";
+     copyBtn.textContent="Copiar enlace directo";
+     copyBtn.style.display="block";
+     copyBtn.style.marginTop="10px";
+     copyBtn.addEventListener("click",async()=>{
+      try{
+       await navigator.clipboard.writeText(parsed.href);
+       status("files","Enlace directo copiado. Abre VLC, elige «Nueva transmisión» o «Abrir ubicación de red» y pega el enlace.");
+       copyBtn.textContent="✓ Enlace copiado";
+      }catch(copyError){
+       const area=document.createElement("textarea");
+       area.value=parsed.href;area.readOnly=true;
+       area.style.position="fixed";area.style.opacity="0";
+       document.body.appendChild(area);area.select();area.setSelectionRange(0,area.value.length);
+       let copied=false;
+       try{copied=document.execCommand("copy");}catch(_){}
+       area.remove();
+       if(copied){
+        status("files","Enlace directo copiado. Abre VLC y pega el enlace en «Nueva transmisión».");
+        copyBtn.textContent="✓ Enlace copiado";
+       }else{
+        status("files","Chrome no permitió copiarlo automáticamente. Mantén pulsado el enlace azul y elige «Copiar dirección del enlace», o usa el botón de copiar.");
+       }
+      }
+     });
+     directBox.appendChild(copyBtn);
      const vlcBtn=document.createElement("button");
      const fallback=encodeURIComponent(parsed.href);
      const intent="intent://"+parsed.host+parsed.pathname+parsed.search+
@@ -217,7 +244,17 @@ $("refreshFiles").addEventListener("click",async()=>{
      directBox.appendChild(vlcBtn);
      btn.textContent="Enlace directo obtenido";
      btn.disabled=true;
-     status("files","Enlace directo obtenido. Pulsa el botón azul «Reproducir en VLC» que aparece debajo del enlace.");
+     let copied=false;
+     try{await navigator.clipboard.writeText(parsed.href);copied=true;}catch(_){
+      const area=document.createElement("textarea");area.value=parsed.href;area.readOnly=true;
+      area.style.position="fixed";area.style.opacity="0";document.body.appendChild(area);
+      area.select();area.setSelectionRange(0,area.value.length);
+      try{copied=document.execCommand("copy");}catch(__){}
+      area.remove();
+     }
+     status("files",copied
+      ?"Enlace directo obtenido y copiado al portapapeles. Puedes pegarlo en VLC. También tienes los botones «Copiar enlace directo» y «Reproducir en VLC»."
+      :"Enlace directo obtenido, pero Chrome no permitió copiarlo automáticamente. Pulsa «Copiar enlace directo» para intentarlo desde el botón.");
     }catch(e){
      btn.disabled=false;btn.textContent="Reintentar obtener enlace";
      status("files","No se pudo obtener el enlace directo: "+e.message);
