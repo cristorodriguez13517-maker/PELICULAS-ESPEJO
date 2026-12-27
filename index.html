@@ -1499,10 +1499,14 @@ startSharkTV();
  }
  window.iniciarAllDebridEnModal=async function(magnet,title){
   const ui=overlay(title);
+  // Si ya existe una autorización guardada, mantener el proceso invisible:
+  // VLC se abrirá directamente sin mostrar el modal de AllDebrid.
+  ui.back.style.display='none';
   try{
    // Comprobar la clave guardada antes de usarla. Si AllDebrid la ha revocado,
    // eliminar solo esa clave y solicitar una autorización PIN nueva.
    let needsPin=!getKey();
+   if(needsPin)ui.back.style.display='flex';
    if(!needsPin){
     try{
      const check=await api('/v4/user',{auth:true});
@@ -1511,6 +1515,7 @@ startSharkTV();
      if(/AUTH_BAD_APIKEY|BAD_APIKEY|invalid.*apikey/i.test(String(error.message||error))){
       localStorage.removeItem(KEY);
       needsPin=true;
+      ui.back.style.display='flex';
       ui.msg.textContent='La autorización guardada ya no es válida. Vamos a conectar de nuevo tu cuenta.';
      }else{
       throw error;
@@ -1524,6 +1529,7 @@ startSharkTV();
    }
    await run(magnet,title,ui);
   }catch(e){
+   ui.back.style.display='flex';
    ui.msg.textContent='No se ha podido iniciar la reproducción.';
    ui.state.textContent=e.message;
    ui.retry.style.display='block';
