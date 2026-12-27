@@ -1501,12 +1501,28 @@ startSharkTV();
  window.iniciarAllDebridEnModal=async function(magnet,title){
   const ui=overlay(title);
   try{
-   if(!getKey()){
-    const connected=await startPin(ui);
-    if(!connected)return;
+   // Comprobar la clave guardada antes de usarla. Si AllDebrid la ha revocado,
+   // eliminar solo esa clave y solicitar una autorización PIN nueva.
+   let needsPin=!getKey();
+   if(!needsPin){
+    try{
+     const check=await api('/v4/user',{auth:true});
+     if(!check.user)throw new Error('No se ha podido validar la cuenta AllDebrid.');
+    }catch(error){
+     if(/AUTH_BAD_APIKEY|BAD_APIKEY|invalid.*apikey/i.test(String(error.message||error))){
+      localStorage.removeItem(KEY);
+      needsPin=true;
+      ui.msg.textContent='La autorización guardada ya no es válida. Vamos a conectar de nuevo tu cuenta.';
+     }else{
+      throw error;
+     }
+    }
    }
-   const user=await api('/v4/user',{auth:true});
-   if(!user.user)throw new Error('No se ha podido validar la cuenta AllDebrid.');
+   if(needsPin){
+    await startPin(ui);
+    const check=await api('/v4/user',{auth:true});
+    if(!check.user)throw new Error('El PIN se ha autorizado, pero no se ha podido validar la cuenta AllDebrid.');
+   }
    await run(magnet,title,ui);
   }catch(e){
    ui.msg.textContent='No se ha podido iniciar la reproducción.';
