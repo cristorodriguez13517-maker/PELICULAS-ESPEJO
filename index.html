@@ -592,13 +592,11 @@ function mostrarOpcionesTorrent(magnet,title,youtubeUrl){
  const box=document.createElement('div');box.className='torrent-choice';
  function closePlaybackMenu(){
   overlay.remove();
-  // Al volver de una aplicación externa, el foco debe quedar en la carátula,
-  // nunca en el botón de reproducción que acaba de desaparecer.
+  // Devolver el foco inmediatamente a la carátula seleccionada.
+  // No usar temporizadores: podrían robar el foco a otra carátula
+  // si el usuario vuelve de VLC y navega rápidamente.
   const card=selectedMovie;
-  if(card&&card.isConnected){
-   card.blur();
-   setTimeout(()=>{if(card.isConnected)card.focus({preventScroll:true});},120);
-  }
+  if(card&&card.isConnected)card.focus({preventScroll:true});
  }
  const h=document.createElement('h2');h.textContent=title||'Reproducir película';
  const p=document.createElement('p');p.textContent='Elige cómo quieres reproducir este contenido.';
