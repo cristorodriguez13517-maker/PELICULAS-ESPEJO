@@ -617,7 +617,7 @@ function mostrarOpcionesTorrent(magnet,title,youtubeUrl){
   ad.disabled=true;ad.textContent='AllDebrid / VLC (sin dirección disponible)';
  }
  const close=document.createElement('button');close.type='button';close.className='close';close.textContent='Cancelar';close.addEventListener('click',()=>overlay.remove());
- box.append(yt,ace,ad,close);overlay.appendChild(box);
+ box.append(yt,ad,ace,close);overlay.appendChild(box);
  overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});
  overlay.addEventListener('keydown',e=>{
   const buttons=Array.from(box.querySelectorAll('button'));
