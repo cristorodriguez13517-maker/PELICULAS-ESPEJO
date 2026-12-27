@@ -1391,7 +1391,7 @@ startSharkTV();
   const state=document.createElement('div');state.className='status';state.style.margin='10px 0';state.textContent='Preparando…';
   const pin=document.createElement('div');pin.className='hidden';
   const pinTitle=document.createElement('p');pinTitle.textContent='Autoriza tu cuenta AllDebrid con este PIN:';
-  const pinCode=document.createElement('h1');pinCode.style.fontSize='32px';pinCode.style.letterSpacing='4px';pinCode.textContent='—';
+  const pinCode=document.createElement('h1');pinCode.style.fontSize='64px';pinCode.style.letterSpacing='10px';pinCode.style.textAlign='center';pinCode.style.width='100%';pinCode.style.margin='22px auto';pinCode.style.fontWeight='900';pinCode.textContent='—';
   const close=document.createElement('button');close.className='close';close.textContent='Cerrar';close.addEventListener('click',()=>back.remove());
   const retry=document.createElement('button');retry.textContent='Volver a intentar';retry.className='alt';retry.style.display='none';
   const vlc=document.createElement('button');vlc.textContent='▶ Abrir en VLC';vlc.style.display='none';
@@ -1566,6 +1566,22 @@ startSharkTV();
   outline:none!important;
   box-shadow:none!important;
   transform:scale(1.025)!important;
+}
+/* PIN AllDebrid: grande y centrado en la ventana. */
+#sharkAdModal .torrent-choice h1{
+  display:block!important;
+  width:100%!important;
+  margin:22px auto!important;
+  padding-left:.22em!important;
+  text-align:center!important;
+  font-size:clamp(56px,12vw,76px)!important;
+  line-height:1.15!important;
+  letter-spacing:.22em!important;
+  font-weight:900!important;
+  color:#fff!important;
+}
+#sharkAdModal .torrent-choice p{
+  text-align:center;
 }
 </style>
 
