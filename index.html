@@ -1341,12 +1341,22 @@ startSharkTV();
  }
  function makeIntent(url){
   const u=new URL(url);
+  // Lanzar un ACTION_VIEW dirigido a VLC. Sin browser_fallback_url:
+  // si VLC no puede abrirlo, Chrome no debe navegar a la URL y descargarla.
   return 'intent://'+u.host+u.pathname+u.search+
-   '#Intent;scheme='+u.protocol.slice(0,-1)+';package=org.videolan.vlc;S.browser_fallback_url='+encodeURIComponent(url)+';end';
+   '#Intent;scheme='+u.protocol.slice(0,-1)+
+   ';action=android.intent.action.VIEW'+
+   ';type=video/*'+
+   ';package=org.videolan.vlc;end';
  }
  function launchVLC(url){
   const intent=makeIntent(url);
-  window.location.href=intent;
+  const a=document.createElement('a');
+  a.href=intent;
+  a.style.display='none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(()=>a.remove(),1500);
  }
  function overlay(title){
   const old=document.getElementById('sharkAdModal');if(old)old.remove();
