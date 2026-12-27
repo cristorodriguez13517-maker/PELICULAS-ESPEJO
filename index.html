@@ -1545,34 +1545,58 @@ startSharkTV();
 
 <script id="sharktv-remote-navigation-fix">
 (function(){
-  if(window.__sharkTvRemoteNavigationInstalled)return;
-  window.__sharkTvRemoteNavigationInstalled=true;
-  document.addEventListener('keydown',function(e){
+  let currentIndex=0;
+  function handleRemoteKey(e){
     const overlay=document.getElementById('torrentChoiceBackdrop');
     if(!overlay)return;
     const buttons=Array.from(overlay.querySelectorAll('.torrent-choice button:not(:disabled)'));
     if(!buttons.length)return;
-    const key=e.key;
-    const code=e.keyCode||e.which;
+    const key=e.key||'';
+    const code=e.keyCode||e.which||0;
     const down=key==='ArrowDown'||key==='Down'||code===40||code===20;
     const up=key==='ArrowUp'||key==='Up'||code===38||code===19;
-    const right=key==='ArrowRight'||key==='Right'||code===39;
-    const left=key==='ArrowLeft'||key==='Left'||code===37;
-    const back=key==='Escape'||key==='Backspace'||code=== BrowserBackCode();
-    if(down||right||up||left){
-      e.preventDefault();e.stopPropagation();
-      const current=buttons.indexOf(document.activeElement);
-      const step=(down||right)?1:-1;
-      const next=current<0?(step>0?0:buttons.length-1):(current+step+buttons.length)%buttons.length;
-      buttons[next].focus();
+    const right=key==='ArrowRight'||key==='Right'||code===39||code===22;
+    const left=key==='ArrowLeft'||key==='Left'||code===37||code===21;
+    const back=key==='Escape'||key==='Backspace'||code===461;
+    const ok=key==='Enter'||key===' '||code===13||code===23||code===66;
+    if(down||up||right||left){
+      e.preventDefault();e.stopImmediatePropagation();
+      const focused=buttons.indexOf(document.activeElement);
+      if(focused>=0)currentIndex=focused;
+      const direction=(down||right)?1:-1;
+      currentIndex=(currentIndex+direction+buttons.length)%buttons.length;
+      buttons.forEach((b,i)=>b.classList.toggle('tv-focused',i===currentIndex));
+      buttons[currentIndex].focus({preventScroll:true});
+      return;
+    }
+    if(ok){
+      const focused=buttons.indexOf(document.activeElement);
+      if(focused>=0)currentIndex=focused;
+      if(currentIndex<0||currentIndex>=buttons.length)currentIndex=0;
+      e.preventDefault();e.stopImmediatePropagation();
+      buttons[currentIndex].click();
       return;
     }
     if(back){
-      e.preventDefault();e.stopPropagation();
+      e.preventDefault();e.stopImmediatePropagation();
       overlay.remove();
     }
+  }
+  document.addEventListener('keydown',handleRemoteKey,true);
+  document.addEventListener('keyup',function(e){
+    const code=e.keyCode||e.which||0;
+    if([19,20,21,22,23].includes(code))e.preventDefault();
   },true);
-  function BrowserBackCode(){return 461;}
+  const observer=new MutationObserver(()=>{
+    const overlay=document.getElementById('torrentChoiceBackdrop');
+    if(!overlay){currentIndex=0;return;}
+    const buttons=Array.from(overlay.querySelectorAll('.torrent-choice button:not(:disabled)'));
+    if(!buttons.length)return;
+    currentIndex=0;
+    buttons.forEach((b,i)=>b.classList.toggle('tv-focused',i===0));
+    if(document.activeElement!==buttons[0])buttons[0].focus({preventScroll:true});
+  });
+  observer.observe(document.body,{childList:true});
 })();
 </script>
 
