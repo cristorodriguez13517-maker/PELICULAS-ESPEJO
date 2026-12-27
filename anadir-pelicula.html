@@ -76,7 +76,7 @@ $('previewBtn').addEventListener('click',async()=>{
    magnet:magnet,
    source_type:'torrent'
   };
-  catalog.push(entry);updatedCatalog=catalog;
+  catalog.unshift(entry);updatedCatalog=catalog;
   $('preview').hidden=false;
   $('preview').innerHTML=(entry.poster?'<img alt="Póster" src="'+entry.poster.replace(/"/g,'&quot;')+'">':'')+'<div><h3></h3><p></p><small></small></div>';
   $('preview').querySelector('h3').textContent=entry.title+' ('+(entry.release_date||'').slice(0,4)+')';
