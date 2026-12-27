@@ -369,6 +369,11 @@ body {
 .torrent-choice h2{margin:0 0 8px;font-size:21px}.torrent-choice p{color:#c6ccda;line-height:1.45;margin:8px 0 18px}
 .torrent-choice button{display:block;width:100%;margin:10px 0;padding:14px;border:0;border-radius:9px;font-size:16px;font-weight:bold;background:#287be8;color:white}
 .torrent-choice button.alt{background:#198754}.torrent-choice button.close{background:#414958}
+
+/* Navegación con teclado y mando en el selector de reproducción */
+.torrent-choice button{cursor:pointer;outline:3px solid transparent;outline-offset:3px;}
+.torrent-choice button:focus,.torrent-choice button:focus-visible,.torrent-choice button.tv-focused{outline:3px solid #fff!important;box-shadow:0 0 0 5px rgba(229,9,20,.85)!important;transform:scale(1.025);}
+.torrent-choice-backdrop{overscroll-behavior:contain}
 </style>
 </head>
 
@@ -583,24 +588,37 @@ function abrirSmartTube(url){
 function mostrarOpcionesTorrent(magnet,title,youtubeUrl){
  const old=document.getElementById('torrentChoiceBackdrop');if(old)old.remove();
  const overlay=document.createElement('div');overlay.id='torrentChoiceBackdrop';overlay.className='torrent-choice-backdrop';
+ overlay.tabIndex=-1;overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Opciones de reproducción');
  const box=document.createElement('div');box.className='torrent-choice';
  const h=document.createElement('h2');h.textContent=title||'Reproducir película';
  const p=document.createElement('p');p.textContent='Elige cómo quieres reproducir este contenido.';
+ box.append(h,p);
  if(youtubeUrl){
-  const yt=document.createElement('button');yt.textContent='▶ Reproducir con YouTube';
+  const yt=document.createElement('button');yt.type='button';yt.textContent='▶ Reproducir con YouTube';
   yt.addEventListener('click',()=>{overlay.remove();abrirSmartTube(youtubeUrl);});
-  box.append(h,p,yt);
- }else{
-  box.append(h,p);
+  box.append(yt);
  }
- const ace=document.createElement('button');ace.textContent='▶ Reproducir con AceStream';
+ const ace=document.createElement('button');ace.type='button';ace.textContent='▶ Reproducir con AceStream';
  ace.addEventListener('click',()=>{overlay.remove();window.location.href=magnet;});
- const ad=document.createElement('button');ad.className='alt';ad.textContent='▶ AllDebrid / VLC';
+ const ad=document.createElement('button');ad.type='button';ad.className='alt';ad.textContent='▶ AllDebrid / VLC';
  ad.addEventListener('click',()=>{overlay.remove();if(typeof window.iniciarAllDebridEnModal==='function')window.iniciarAllDebridEnModal(magnet,title);else alert('No se ha podido iniciar AllDebrid. Recarga SharkTV.');});
- const close=document.createElement('button');close.className='close';close.textContent='Cancelar';close.addEventListener('click',()=>overlay.remove());
- box.append(ace,ad,close);overlay.appendChild(box);overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});document.body.appendChild(overlay);
+ const close=document.createElement('button');close.type='button';close.className='close';close.textContent='Cancelar';close.addEventListener('click',()=>overlay.remove());
+ box.append(ace,ad,close);overlay.appendChild(box);
+ overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});
+ overlay.addEventListener('keydown',e=>{
+  const buttons=Array.from(box.querySelectorAll('button'));
+  const current=buttons.indexOf(document.activeElement);
+  if(e.key==='ArrowDown'||e.key==='Down'||e.key==='ArrowRight'){
+   e.preventDefault();buttons[(current+1+buttons.length)%buttons.length].focus();
+  }else if(e.key==='ArrowUp'||e.key==='Up'||e.key==='ArrowLeft'){
+   e.preventDefault();buttons[(current-1+buttons.length)%buttons.length].focus();
+  }else if(e.key==='Escape'||e.key==='Backspace'){
+   e.preventDefault();overlay.remove();
+  }
+ });
+ document.body.appendChild(overlay);
+ const first=box.querySelector('button');if(first)first.focus();else overlay.focus();
 }
-
 /* CREAR CARÁTULAS */
 
 function renderMovies() {
