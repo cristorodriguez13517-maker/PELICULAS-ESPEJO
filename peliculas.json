@@ -11904,5 +11904,21 @@
     "logo_selection_version": 3,
     "last_tmdb_attempt": "2026-11-23T20:51:54+00:00",
     "playlist_position": 458
+  },
+  {
+    "title": "Madre Teresa",
+    "tmdb_id": 1292123,
+    "poster": "https://image.tmdb.org/t/p/w780/7eyrkgjBEMPUQLrZyKcRp3vnjCc.jpg",
+    "backdrop": "https://image.tmdb.org/t/p/original/b9KYKTIpKbvB5RPbtpwaJu5iek7.jpg",
+    "overview": "Seguimos siete días en un momento crucial de la vida de la Madre Teresa, el periodo en el que decide abandonar el convento de Loreto Entally en Calcuta y crear su propia orden.",
+    "release_date": "2025-12-03",
+    "runtime": 104,
+    "genres": [
+      "Historia",
+      "Drama"
+    ],
+    "quality": "FHD",
+    "magnet": "magnet:?xt=urn:btih:8dcdcd48aa7cd8392f0c00bb8489f5cd3a02583e&dn=Madre%20Teresa%20(2025)%20%5BBluray%201080p%5D%5BEsp%5D",
+    "source_type": "torrent"
   }
 ]
