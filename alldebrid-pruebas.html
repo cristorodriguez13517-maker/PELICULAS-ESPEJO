@@ -161,13 +161,13 @@ $("refreshFiles").addEventListener("click",async()=>{
   if(!m){status("files","No se encontró el magnet en la respuesta de estado. Respuesta recibida: "+JSON.stringify(s));return;}
   status("files","Estado: "+(m.status||m.statusCode||"desconocido")+" · "+(m.filename||""));
   if(m.statusCode!==4 && m.status!=="Ready"){status("files","El magnet aún no está listo. Vuelve a consultar más tarde.");return;}
-  const f=await request("/v4/magnet/files",{method:"POST",auth:true,body:form({id})});
+  const f=await request("/v4/magnet/files",{method:"POST",auth:true,body:form({"id[]":id})});
   const container=$("files");container.textContent="";
   const entries=[];
   function walk(node){
    if(Array.isArray(node)){node.forEach(walk);return;}
    if(node&&typeof node==="object"){
-    if(node.link && (node.name||node.filename))entries.push(node);
+    if(node.l && node.n)entries.push({link:node.l,name:node.n,size:node.s});
     Object.values(node).forEach(walk);
    }
   }
