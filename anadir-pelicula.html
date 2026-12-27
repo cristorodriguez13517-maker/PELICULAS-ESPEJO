@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SharkTV · Añadir película</title>
+<style>
+:root{color-scheme:dark;font-family:Arial,sans-serif;background:#080b12;color:#f5f7fb}
+*{box-sizing:border-box}body{max-width:820px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:1.7rem;margin:0 0 8px}p{color:#b9c3d4;line-height:1.5}
+.card{background:#151c29;border:1px solid #2b374b;border-radius:14px;padding:20px;margin:16px 0}
+label{display:block;font-weight:650;margin:12px 0 6px}
+input,select,textarea{width:100%;padding:12px;border-radius:8px;border:1px solid #43516a;background:#0c121d;color:#fff;font:inherit}
+textarea{min-height:100px;resize:vertical}
+button{background:#2478e8;color:#fff;border:0;border-radius:9px;padding:12px 17px;font-weight:700;cursor:pointer;margin:12px 8px 0 0}
+button.secondary{background:#35445c}
+small,.muted{color:#9eabc0}.status{padding:12px;border-radius:8px;background:#0d1420;margin-top:12px;white-space:pre-wrap}
+.preview{display:flex;gap:16px;align-items:flex-start;margin-top:15px}.preview img{width:110px;border-radius:8px}.preview h3{margin:0 0 6px}
+.notice{border-left:4px solid #e1a33a;padding:10px 12px;background:#211b10;border-radius:4px}
+</style>
+</head>
+<body>
+<h1>➕ Añadir película al catálogo</h1>
+<p>Introduce el ID de TMDB y un magnet de contenido propio, de dominio público o que tengas autorización para distribuir. La ficha se completa automáticamente en español.</p>
+<div class="card">
+<label for="key">Clave API de TMDB</label>
+<input id="key" type="password" autocomplete="off" placeholder="Pega tu clave API de TMDB para esta operación">
+<small>Se usa solo en esta página y no se guarda.</small>
+<label for="tmdb">Código TMDB de la película</label>
+<input id="tmdb" inputmode="numeric" placeholder="Ejemplo: 550">
+<label for="magnet">Magnet</label>
+<textarea id="magnet" placeholder="magnet:?xt=urn:btih:..."></textarea>
+<label for="quality">Calidad asignada</label>
+<select id="quality"><option>FHD</option><option>4K</option><option>HD</option><option>SD</option></select>
+<button id="previewBtn">Consultar TMDB y preparar ficha</button>
+<div id="status" class="status" hidden></div>
+<div id="preview" class="preview" hidden></div>
+</div>
+<div class="card">
+<h2>Guardar en el catálogo</h2>
+<p>Cuando la ficha esté lista, podrás descargar el <code>peliculas.json</code> actualizado. Después tendrás que sustituir el archivo del repositorio por ese JSON. Esta primera versión no escribe directamente en GitHub ni modifica el catálogo por sí sola.</p>
+<p class="notice">La página prepara los datos y añade el campo magnet al JSON. La reproducción de magnets desde la pantalla principal de SharkTV todavía requiere adaptar el reproductor; no se activa con este paso.</p>
+<button id="downloadBtn" class="secondary" disabled>Descargar catálogo actualizado</button>
+</div>
+<script>
+const CATALOG_URL='https://raw.githubusercontent.com/cristorodriguez13517-maker/PELICULAS-ESPEJO/main/peliculas.json';
+let updatedCatalog=null;
+const $=id=>document.getElementById(id);
+function say(message){$('status').hidden=false;$('status').textContent=message}
+function validMagnet(value){return /^magnet:\?xt=urn:btih:[a-z0-9]{32,40}/i.test(value.trim())}
+$('previewBtn').addEventListener('click',async()=>{
+ const key=$('key').value.trim(), id=$('tmdb').value.trim(), magnet=$('magnet').value.trim();
+ updatedCatalog=null;$('downloadBtn').disabled=true;$('preview').hidden=true;
+ if(!key||!/^\d+$/.test(id)||!validMagnet(magnet)){say('Revisa la clave TMDB, el código numérico y que el enlace empiece por magnet:?xt=urn:btih:');return}
+ try{
+  say('Consultando TMDB y leyendo el catálogo actual…');
+  const [movieRes,catalogRes]=await Promise.all([
+   fetch('https://api.themoviedb.org/3/movie/'+encodeURIComponent(id)+'?api_key='+encodeURIComponent(key)+'&language=es-ES'),
+   fetch(CATALOG_URL,{cache:'no-store'})
+  ]);
+  if(!movieRes.ok)throw new Error('TMDB no ha encontrado esa película o la clave API no es válida (HTTP '+movieRes.status+').');
+  if(!catalogRes.ok)throw new Error('No se pudo leer peliculas.json (HTTP '+catalogRes.status+').');
+  const movie=await movieRes.json(), catalog=await catalogRes.json();
+  if(!Array.isArray(catalog))throw new Error('El catálogo actual no tiene el formato esperado.');
+  if(catalog.some(x=>String(x.tmdb_id)===String(movie.id)))throw new Error('Esa película ya existe en el catálogo (mismo ID TMDB).');
+  const entry={
+   title:movie.title||movie.original_title||'',
+   tmdb_id:movie.id,
+   poster:movie.poster_path?'https://image.tmdb.org/t/p/w780'+movie.poster_path:'',
+   backdrop:movie.backdrop_path?'https://image.tmdb.org/t/p/original'+movie.backdrop_path:'',
+   overview:movie.overview||'',
+   release_date:movie.release_date||'',
+   runtime:movie.runtime||0,
+   genres:(movie.genres||[]).map(g=>g.name),
+   quality:$('quality').value,
+   magnet:magnet,
+   source_type:'torrent'
+  };
+  catalog.push(entry);updatedCatalog=catalog;
+  $('preview').hidden=false;
+  $('preview').innerHTML=(entry.poster?'<img alt="Póster" src="'+entry.poster.replace(/"/g,'&quot;')+'">':'')+'<div><h3></h3><p></p><small></small></div>';
+  $('preview').querySelector('h3').textContent=entry.title+' ('+(entry.release_date||'').slice(0,4)+')';
+  $('preview').querySelector('p').textContent=entry.overview||'TMDB no ofrece sinopsis en español.';
+  $('preview').querySelector('small').textContent='TMDB '+entry.tmdb_id+' · '+entry.quality+' · '+entry.genres.join(', ');
+  $('downloadBtn').disabled=false;
+  say('Ficha preparada correctamente. Se ha añadido al catálogo en memoria; todavía no se ha guardado en GitHub.');
+ }catch(e){say('No se pudo preparar la ficha: '+e.message)}
+});
+$('downloadBtn').addEventListener('click',()=>{
+ if(!updatedCatalog)return;
+ const blob=new Blob([JSON.stringify(updatedCatalog,null,2)],{type:'application/json;charset=utf-8'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='peliculas.json';a.click();URL.revokeObjectURL(url);
+ say('Descarga preparada. En GitHub, abre PELICULAS-ESPEJO → peliculas.json → Edit o Upload changes y sustituye el archivo por el descargado.');
+});
+</script>
+</body></html>
