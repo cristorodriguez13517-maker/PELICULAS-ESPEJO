@@ -587,28 +587,31 @@ function abrirSmartTube(url){
 
 function mostrarOpcionesTorrent(magnet,title,youtubeUrl){
  const old=document.getElementById('torrentChoiceBackdrop');if(old)old.remove();
+ const hasYoutube=(()=>{try{const u=new URL(youtubeUrl||'');return u.protocol==='https:'&&/(^|\\.)youtube(-nocookie)?\\.com$|(^|\\.)youtu\\.be$/i.test(u.hostname);}catch(_){return false;}})();
+ const hasMagnet=typeof magnet==='string'&&/^magnet:\\?xt=urn:btih:/i.test(magnet.trim());
+ if(!hasYoutube&&!hasMagnet)return;
  const overlay=document.createElement('div');overlay.id='torrentChoiceBackdrop';overlay.className='torrent-choice-backdrop';
  overlay.tabIndex=-1;overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Opciones de reproducción');
  const box=document.createElement('div');box.className='torrent-choice';
  const h=document.createElement('h2');h.textContent=title||'Reproducir película';
  const p=document.createElement('p');p.textContent='Elige cómo quieres reproducir este contenido.';
  box.append(h,p);
- // YouTube tiene siempre su propia opción; solo se activa si la película tiene URL.
- const yt=document.createElement('button');yt.type='button';yt.textContent='▶ Reproducir con YouTube';
- if(youtubeUrl){
+ // Mostrar cada opción únicamente cuando existe su dirección.
+ if(hasYoutube){
+  const yt=document.createElement('button');yt.type='button';yt.textContent='▶ Reproducir con YouTube';
   yt.addEventListener('click',()=>{overlay.remove();abrirSmartTube(youtubeUrl);});
- }else{
-  yt.disabled=true;yt.textContent='YouTube (sin dirección disponible)';
-  yt.title='Esta película no tiene una dirección de YouTube guardada.';
+  box.appendChild(yt);
  }
- // AceStream utiliza exclusivamente la dirección magnet del registro.
- const ace=document.createElement('button');ace.type='button';ace.textContent='▶ Reproducir con AceStream';
- ace.addEventListener('click',()=>{overlay.remove();window.location.href=magnet;});
- // AllDebrid genera su propio enlace de reproducción y lo entrega a VLC.
- const ad=document.createElement('button');ad.type='button';ad.className='alt';ad.textContent='▶ AllDebrid / VLC';
- ad.addEventListener('click',()=>{overlay.remove();if(typeof window.iniciarAllDebridEnModal==='function')window.iniciarAllDebridEnModal(magnet,title);else alert('No se ha podido iniciar AllDebrid. Recarga SharkTV.');});
- const close=document.createElement('button');close.type='button';close.className='close';close.textContent='Cancelar';close.addEventListener('click',()=>overlay.remove());
- box.append(yt,ace,ad,close);overlay.appendChild(box);
+ if(hasMagnet){
+  const ace=document.createElement('button');ace.type='button';ace.textContent='▶ Reproducir con AceStream';
+  ace.addEventListener('click',()=>{overlay.remove();window.location.href=magnet;});
+  box.appendChild(ace);
+  const ad=document.createElement('button');ad.type='button';ad.className='alt';ad.textContent='▶ AllDebrid / VLC';
+  ad.addEventListener('click',()=>{overlay.remove();if(typeof window.iniciarAllDebridEnModal==='function')window.iniciarAllDebridEnModal(magnet,title);else alert('No se ha podido iniciar AllDebrid. Recarga SharkTV.');});
+  box.appendChild(ad);
+ }
+ const close=document.createElement('button');close.type='button';close.className='close';close.textContent='Cerrar';close.addEventListener('click',()=>overlay.remove());
+ box.appendChild(close);overlay.appendChild(box);
  overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});
  overlay.addEventListener('keydown',e=>{
   const buttons=Array.from(box.querySelectorAll('button'));
@@ -661,11 +664,9 @@ function renderMovies() {
         card.href = youtubeSource || '#';
         card.addEventListener('click', event => {
             event.preventDefault();
-            if (isTorrent) {
+            if (isTorrent || youtubeSource) {
                 selectMovie(card);
                 mostrarOpcionesTorrent(movie.magnet, getTitle(movie), youtubeSource);
-            } else if (youtubeSource) {
-                abrirSmartTube(youtubeSource);
             }
         });
 
