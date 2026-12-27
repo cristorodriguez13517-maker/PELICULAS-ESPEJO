@@ -132,7 +132,7 @@ async function checkPin(){
    currentPin=null;
    $("pinBox").classList.add("hidden");
    showConnection();
-if(incomingMagnet){localizarMagnetExistente();}
+status("authStatus","¡Cuenta conectada! Vuelve al catálogo y pulsa otra vez «AllDebrid / VLC» para abrir el contenido en VLC.");
    status("authStatus","¡Cuenta autorizada! La clave queda guardada en este navegador para próximas sesiones.");
    await checkAccount();
   }
@@ -344,7 +344,10 @@ $("refreshFiles").addEventListener("click",async()=>{
 });
 showConnection();
 if(key())checkAccount();
-if(incomingMagnet&&key())localizarMagnetExistente();
+if(incomingMagnet){
+ if(key())localizarMagnetExistente();
+ else $("startPin").click();
+}
 })();
 </script>
 </body>
