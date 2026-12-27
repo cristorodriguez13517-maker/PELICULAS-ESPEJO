@@ -1399,9 +1399,10 @@ startSharkTV();
   box.append(h,msg,state,pin,pinTitle,pinCode,retry,vlc,close);
   back.appendChild(box);back.addEventListener('click',e=>{if(e.target===back)back.remove();});
   document.body.appendChild(back);
-  return {back,msg,state,pin,pinTitle,pinCode,retry,vlc,close};
+  return {back,msg,state,pin,pinTitle,pinCode,retry,vlc,close,h};
  }
  async function startPin(ui){
+  ui.h.style.display='none';
   ui.msg.textContent='Tu cuenta todavía no está conectada.';
   ui.state.textContent='Solicitando PIN de autorización…';
   const d=await api('/v4.1/pin/get');
