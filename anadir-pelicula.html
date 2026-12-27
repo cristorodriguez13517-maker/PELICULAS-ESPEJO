@@ -15,7 +15,7 @@ textarea{min-height:100px;resize:vertical}
 button{background:#2478e8;color:#fff;border:0;border-radius:9px;padding:12px 17px;font-weight:700;cursor:pointer;margin:12px 8px 0 0}
 button.secondary{background:#35445c}
 small,.muted{color:#9eabc0}.status{padding:12px;border-radius:8px;background:#0d1420;margin-top:12px;white-space:pre-wrap}
-.preview{display:flex;gap:16px;align-items:flex-start;margin-top:15px}.preview img{width:110px;border-radius:8px}.preview h3{margin:0 0 6px}
+.preview{display:flex;gap:16px;align-items:flex-start;margin-top:15px}.preview img{width:110px;border-radius:8px}.preview .preview-logo{display:block;width:auto;max-width:260px;max-height:76px;object-fit:contain;object-position:left center;margin:0 0 10px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}.preview h3{margin:0 0 6px}
 .notice{border-left:4px solid #e1a33a;padding:10px 12px;background:#211b10;border-radius:4px}
 </style>
 </head>
@@ -60,19 +60,24 @@ $('previewBtn').addEventListener('click',async()=>{
  if(!key||!/^\d+$/.test(id)||(!validMagnet(magnet)&&!validYoutube)||(youtube&&!validYoutube)){say('Revisa la clave TMDB y el código numérico. Añade al menos una dirección válida: YouTube (youtube.com / youtu.be) o Magnet (magnet:?xt=urn:btih:).');return}
  try{
   say('Consultando TMDB y leyendo el catálogo actual…');
-  const [movieRes,catalogRes]=await Promise.all([
+  const [movieRes,imagesRes,catalogRes]=await Promise.all([
    fetch('https://api.themoviedb.org/3/movie/'+encodeURIComponent(id)+'?api_key='+encodeURIComponent(key)+'&language=es-ES'),
+   fetch('https://api.themoviedb.org/3/movie/'+encodeURIComponent(id)+'/images?api_key='+encodeURIComponent(key)+'&include_image_language=es,null,en'),
    fetch(CATALOG_URL,{cache:'no-store'})
   ]);
   if(!movieRes.ok)throw new Error('TMDB no ha encontrado esa película o la clave API no es válida (HTTP '+movieRes.status+').');
   if(!catalogRes.ok)throw new Error('No se pudo leer peliculas.json (HTTP '+catalogRes.status+').');
-  const movie=await movieRes.json(), catalog=await catalogRes.json();
+  const movie=await movieRes.json(), imageData=imagesRes.ok?await imagesRes.json():{logos:[]}, catalog=await catalogRes.json();
+  const logos=Array.isArray(imageData.logos)?imageData.logos:[];
+  const logoImage=logos.find(x=>x.iso_639_1==='es')||logos.find(x=>x.iso_639_1==='en')||logos.find(x=>x.iso_639_1===null)||logos[0]||null;
+  const logo=logoImage&&logoImage.file_path?'https://image.tmdb.org/t/p/w780'+logoImage.file_path:'';
   if(!Array.isArray(catalog))throw new Error('El catálogo actual no tiene el formato esperado.');
   if(catalog.some(x=>String(x.tmdb_id)===String(movie.id)))throw new Error('Esa película ya existe en el catálogo (mismo ID TMDB).');
   const entry={
    title:movie.title||movie.original_title||'',
    tmdb_id:movie.id,
    poster:movie.poster_path?'https://image.tmdb.org/t/p/w780'+movie.poster_path:'',
+   logo:logo,
    backdrop:movie.backdrop_path?'https://image.tmdb.org/t/p/original'+movie.backdrop_path:'',
    overview:movie.overview||'',
    release_date:movie.release_date||'',
