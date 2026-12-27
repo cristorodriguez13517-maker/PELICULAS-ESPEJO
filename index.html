@@ -594,7 +594,7 @@ function mostrarOpcionesTorrent(magnet,title,youtubeUrl){
  const p=document.createElement('p');p.textContent='Elige cómo quieres reproducir este contenido.';
  box.append(h,p);
  // YouTube tiene siempre su propia opción; solo se activa si la película tiene URL.
- const yt=document.createElement('button');yt.type='button';yt.textContent='▶ Reproducir con YouTube';
+ const yt=document.createElement('button');yt.type='button';yt.textContent='▶ YouTube';
  if(youtubeUrl){
   yt.addEventListener('click',()=>{overlay.remove();abrirSmartTube(youtubeUrl);});
  }else{
@@ -603,7 +603,7 @@ function mostrarOpcionesTorrent(magnet,title,youtubeUrl){
  }
  // AceStream utiliza exclusivamente la dirección magnet del registro.
  const hasMagnet=typeof magnet==='string'&&/^magnet:\?xt=urn:btih:/i.test(magnet);
- const ace=document.createElement('button');ace.type='button';ace.textContent='▶ Reproducir con AceStream';
+ const ace=document.createElement('button');ace.type='button';ace.textContent='▶ AceStream';
  if(hasMagnet){
   ace.addEventListener('click',()=>{overlay.remove();window.location.href=magnet;});
  }else{
