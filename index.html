@@ -1542,6 +1542,40 @@ startSharkTV();
 }
 </style>
 
+
+<script id="sharktv-remote-navigation-fix">
+(function(){
+  if(window.__sharkTvRemoteNavigationInstalled)return;
+  window.__sharkTvRemoteNavigationInstalled=true;
+  document.addEventListener('keydown',function(e){
+    const overlay=document.getElementById('torrentChoiceBackdrop');
+    if(!overlay)return;
+    const buttons=Array.from(overlay.querySelectorAll('.torrent-choice button:not(:disabled)'));
+    if(!buttons.length)return;
+    const key=e.key;
+    const code=e.keyCode||e.which;
+    const down=key==='ArrowDown'||key==='Down'||code===40||code===20;
+    const up=key==='ArrowUp'||key==='Up'||code===38||code===19;
+    const right=key==='ArrowRight'||key==='Right'||code===39;
+    const left=key==='ArrowLeft'||key==='Left'||code===37;
+    const back=key==='Escape'||key==='Backspace'||code=== BrowserBackCode();
+    if(down||right||up||left){
+      e.preventDefault();e.stopPropagation();
+      const current=buttons.indexOf(document.activeElement);
+      const step=(down||right)?1:-1;
+      const next=current<0?(step>0?0:buttons.length-1):(current+step+buttons.length)%buttons.length;
+      buttons[next].focus();
+      return;
+    }
+    if(back){
+      e.preventDefault();e.stopPropagation();
+      overlay.remove();
+    }
+  },true);
+  function BrowserBackCode(){return 461;}
+})();
+</script>
+
 </body>
 </html>
 
