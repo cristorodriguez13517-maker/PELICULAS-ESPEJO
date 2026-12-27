@@ -596,7 +596,7 @@ function mostrarOpcionesTorrent(magnet,title,youtubeUrl){
  const ace=document.createElement('button');ace.textContent='▶ Reproducir con AceStream';
  ace.addEventListener('click',()=>{overlay.remove();window.location.href=magnet;});
  const ad=document.createElement('button');ad.className='alt';ad.textContent='▶ AllDebrid / VLC';
- ad.addEventListener('click',()=>{window.location.href='alldebrid-pruebas.html?magnet='+encodeURIComponent(magnet);});
+ ad.addEventListener('click',()=>{overlay.remove();if(typeof window.iniciarAllDebridEnModal==='function')window.iniciarAllDebridEnModal(magnet,title);else alert('No se ha podido iniciar AllDebrid. Recarga SharkTV.');});
  const close=document.createElement('button');close.className='close';close.textContent='Cancelar';close.addEventListener('click',()=>overlay.remove());
  box.append(ace,ad,close);overlay.appendChild(box);overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});document.body.appendChild(overlay);
 }
@@ -1318,6 +1318,172 @@ startSharkTV();
 })();
 </script>
 
+
+<script id="sharktv-alldebrid-inline">
+(function(){
+ 'use strict';
+ const API='https://api.alldebrid.com';
+ const KEY='sharktv_alldebrid_apikey';
+ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ const form=o=>new URLSearchParams(o).toString();
+ const getKey=()=>localStorage.getItem(KEY)||'';
+ async function api(path,{method='GET',body=null,auth=false}={}){
+  const headers={};
+  if(auth)headers.Authorization='Bearer '+getKey();
+  if(body)headers['Content-Type']='application/x-www-form-urlencoded';
+  const response=await fetch(API+path,{method,headers,body});
+  const data=await response.json();
+  if(!response.ok||data.status!=='success'){
+   const err=data.error||{};
+   throw new Error((err.code?err.code+': ':'')+(err.message||('HTTP '+response.status)));
+  }
+  return data.data||{};
+ }
+ function makeIntent(url){
+  const u=new URL(url);
+  return 'intent://'+u.host+u.pathname+u.search+
+   '#Intent;scheme='+u.protocol.slice(0,-1)+';package=org.videolan.vlc;S.browser_fallback_url='+encodeURIComponent(url)+';end';
+ }
+ function launchVLC(url){
+  const intent=makeIntent(url);
+  window.location.href=intent;
+ }
+ function overlay(title){
+  const old=document.getElementById('sharkAdModal');if(old)old.remove();
+  const back=document.createElement('div');back.id='sharkAdModal';back.className='torrent-choice-backdrop';
+  const box=document.createElement('div');box.className='torrent-choice';
+  box.style.maxHeight='85vh';box.style.overflowY='auto';
+  const h=document.createElement('h2');h.textContent=title||'AllDebrid / VLC';
+  const msg=document.createElement('p');msg.textContent='Conectando con AllDebrid…';
+  const state=document.createElement('div');state.className='status';state.style.margin='10px 0';state.textContent='Preparando…';
+  const pin=document.createElement('div');pin.className='hidden';
+  const pinTitle=document.createElement('p');pinTitle.textContent='Autoriza tu cuenta AllDebrid con este PIN:';
+  const pinCode=document.createElement('h1');pinCode.style.fontSize='32px';pinCode.style.letterSpacing='4px';pinCode.textContent='—';
+  const pinLink=document.createElement('a');pinLink.href='https://alldebrid.com/pin/';pinLink.target='_blank';pinLink.rel='noopener';pinLink.textContent='Abrir AllDebrid para introducir el PIN';
+  const close=document.createElement('button');close.className='close';close.textContent='Cerrar';close.addEventListener('click',()=>back.remove());
+  const retry=document.createElement('button');retry.textContent='Volver a intentar';retry.className='alt';retry.style.display='none';
+  const vlc=document.createElement('button');vlc.textContent='▶ Abrir en VLC';vlc.style.display='none';
+  box.append(h,msg,state,pin,pinTitle,pinCode,pinLink,retry,vlc,close);
+  back.appendChild(box);back.addEventListener('click',e=>{if(e.target===back)back.remove();});
+  document.body.appendChild(back);
+  return {back,msg,state,pin,pinTitle,pinCode,pinLink,retry,vlc,close};
+ }
+ async function startPin(ui){
+  ui.msg.textContent='Tu cuenta todavía no está conectada.';
+  ui.state.textContent='Solicitando PIN de autorización…';
+  const d=await api('/v4.1/pin/get');
+  const current={pin:d.pin,check:d.check};
+  ui.pin.classList.remove('hidden');
+  ui.pinTitle.style.display='block';ui.pinCode.style.display='block';ui.pinLink.style.display='inline-block';
+  ui.pinCode.textContent=d.pin;
+  ui.pinLink.href=d.user_url||'https://alldebrid.com/pin/';
+  ui.state.textContent='Introduce el PIN en AllDebrid. Esta ventana de SharkTV debe permanecer abierta.';
+  const expires=Date.now()+((d.expires_in||600)*1000);
+  while(Date.now()<expires){
+   await delay(5000);
+   const result=await api('/v4/pin/check',{method:'POST',body:form(current)});
+   if(result.activated&&result.apikey){
+    localStorage.setItem(KEY,result.apikey);
+    ui.pin.classList.add('hidden');
+    ui.msg.textContent='Cuenta conectada correctamente.';
+    ui.state.textContent='Ya está conectada. Cierra esta ventana y vuelve a pulsar «AllDebrid / VLC» en la carátula para reproducir.';
+    return false;
+   }
+  }
+  throw new Error('El PIN ha caducado. Vuelve a pulsar AllDebrid / VLC para generar otro.');
+ }
+ function flattenFiles(data){
+  const found=[];
+  function walk(n){
+   if(Array.isArray(n)){n.forEach(walk);return;}
+   if(!n||typeof n!=='object')return;
+   if(n.l&&n.n)found.push({link:n.l,name:n.n,size:Number(n.s||0)});
+   Object.values(n).forEach(walk);
+  }
+  walk(data);
+  const video=/\.(mkv|mp4|avi|m4v|mov|webm|ts|mpeg|mpg|wmv)$/i;
+  found.sort((a,b)=>{
+   const av=video.test(a.name)?1:0,bv=video.test(b.name)?1:0;
+   return bv-av||b.size-a.size;
+  });
+  return found;
+ }
+ async function unlockFile(file,ui){
+  ui.state.textContent='Solicitando a AllDebrid el enlace directo…';
+  let result=await api('/v4/link/unlock',{method:'POST',auth:true,body:form({link:file.link})});
+  let direct=result.link||'';
+  if(!direct&&result.delayed){
+   ui.state.textContent='AllDebrid está preparando el enlace. Esperando…';
+   for(let n=0;n<36&&!direct;n++){
+    await delay(5000);
+    const d=await api('/v4/link/delayed',{method:'POST',auth:true,body:form({id:result.delayed})});
+    if(d.link)direct=d.link;
+    if(d.status===3)throw new Error('AllDebrid no ha podido generar el enlace de reproducción.');
+   }
+  }
+  if(!direct)throw new Error('AllDebrid no ha devuelto un enlace directo.');
+  const parsed=new URL(direct);
+  if(!['https:','http:'].includes(parsed.protocol))throw new Error('AllDebrid ha devuelto un enlace no válido.');
+  ui.state.textContent='Enlace listo. Abriendo VLC…';
+  ui.vlc.style.display='block';
+  ui.vlc.onclick=()=>launchVLC(parsed.href);
+  // Mantener un botón de respaldo visible si Android bloquea el lanzamiento automático.
+  setTimeout(()=>launchVLC(parsed.href),400);
+ }
+ async function run(magnet,title,ui){
+  ui.msg.textContent='Preparando reproducción con AllDebrid…';
+  ui.state.textContent='Enviando el magnet a tu cuenta…';
+  const uploaded=await api('/v4/magnet/upload',{method:'POST',auth:true,body:form({'magnets[]':magnet})});
+  const list=Array.isArray(uploaded.magnets)?uploaded.magnets:
+   (uploaded.magnets&&typeof uploaded.magnets==='object'?Object.values(uploaded.magnets):[]);
+  const item=list.find(x=>x&&x.id);
+  if(!item)throw new Error('AllDebrid no ha devuelto el identificador del magnet: '+JSON.stringify(uploaded));
+  const id=String(item.id);
+  let magnetStatus=null;
+  for(let n=0;n<36;n++){
+   const s=await api('/v4.1/magnet/status',{method:'POST',auth:true,body:form({id})});
+   const candidates=[];
+   function collect(x){
+    if(Array.isArray(x)){x.forEach(collect);return;}
+    if(!x||typeof x!=='object')return;
+    if(x.id!==undefined||x.statusCode!==undefined||x.status!==undefined){candidates.push(x);return;}
+    Object.values(x).forEach(collect);
+   }
+   collect(s.magnets!==undefined?s.magnets:s);
+   magnetStatus=candidates.find(x=>String(x.id)===id)||candidates[0]||null;
+   if(magnetStatus&&(magnetStatus.statusCode===4||magnetStatus.status==='Ready'))break;
+   if(magnetStatus&&magnetStatus.statusCode>=5)throw new Error('AllDebrid indica un error: '+(magnetStatus.status||magnetStatus.statusCode));
+   ui.state.textContent='AllDebrid está preparando el contenido… ('+(n+1)+'/36)';
+   await delay(5000);
+  }
+  if(!magnetStatus||!(magnetStatus.statusCode===4||magnetStatus.status==='Ready')){
+   throw new Error('El contenido aún no está listo. Vuelve a pulsar AllDebrid / VLC dentro de un momento.');
+  }
+  ui.state.textContent='Buscando el archivo de vídeo…';
+  const files=await api('/v4/magnet/files',{method:'POST',auth:true,body:form({'id[]':id})});
+  const entries=flattenFiles(files);
+  if(!entries.length)throw new Error('AllDebrid no ha devuelto archivos reproducibles.');
+  await unlockFile(entries[0],ui);
+ }
+ window.iniciarAllDebridEnModal=async function(magnet,title){
+  const ui=overlay(title);
+  try{
+   if(!getKey()){
+    const connected=await startPin(ui);
+    if(!connected)return;
+   }
+   const user=await api('/v4/user',{auth:true});
+   if(!user.user)throw new Error('No se ha podido validar la cuenta AllDebrid.');
+   await run(magnet,title,ui);
+  }catch(e){
+   ui.msg.textContent='No se ha podido iniciar la reproducción.';
+   ui.state.textContent=e.message;
+   ui.retry.style.display='block';
+   ui.retry.onclick=()=>{ui.back.remove();window.iniciarAllDebridEnModal(magnet,title);};
+  }
+ };
+})();
+</script>
 </body>
 </html>
 
