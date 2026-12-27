@@ -72,7 +72,6 @@ $('previewBtn').addEventListener('click',async()=>{
   const logoImage=logos.find(x=>x.iso_639_1==='es')||logos.find(x=>x.iso_639_1==='en')||logos.find(x=>x.iso_639_1===null)||logos[0]||null;
   const logo=logoImage&&logoImage.file_path?'https://image.tmdb.org/t/p/w780'+logoImage.file_path:'';
   if(!Array.isArray(catalog))throw new Error('El catálogo actual no tiene el formato esperado.');
-  if(catalog.some(x=>String(x.tmdb_id)===String(movie.id)))throw new Error('Esa película ya existe en el catálogo (mismo ID TMDB).');
   const existingIndex=catalog.findIndex(x=>String(x.tmdb_id)===String(movie.id));
   const existing=existingIndex>=0?catalog[existingIndex]:null;
   if(existing){
