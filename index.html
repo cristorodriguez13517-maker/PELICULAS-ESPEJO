@@ -1540,20 +1540,6 @@ startSharkTV();
 })();
 </script>
 
-<style id="sharktv-pin-black-background">
-/* Solo el recuadro de información del PIN va en negro; el fondo exterior conserva su aspecto. */
-#sharkAdModal .torrent-choice{
-  background:#000!important;
-  color:#fff!important;
-  border:1px solid #222!important;
-  box-shadow:0 18px 60px #000!important;
-}
-#sharkAdModal .torrent-choice p,
-#sharkAdModal .torrent-choice .status{
-  color:#fff!important;
-}
-</style>
-
 <style id="sharktv-torrent-choice-neutral-red-focus">
 /* Selector TV: sin marco exterior ni colores permanentes; rojo solo en la opción enfocada. */
 #torrentChoiceBackdrop .torrent-choice,
@@ -2420,5 +2406,16 @@ startSharkTV();
     border-color:#e50914!important;
     outline:none!important;
   }
+}
+</style>
+
+
+<style id="sharktv-pin-transparent-no-border">
+/* Recuadro de información del PIN transparente y sin marco; el exterior no cambia. */
+#sharkAdModal .torrent-choice{
+  background:transparent!important;
+  background-color:transparent!important;
+  background-image:none!important;
+  border:0!important;
 }
 </style>
