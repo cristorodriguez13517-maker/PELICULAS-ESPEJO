@@ -204,16 +204,20 @@ $("refreshFiles").addEventListener("click",async()=>{
      directLink.textContent="Enlace directo listo — pulsar para reproducir";
      directLink.style.display="inline-block";
      directBox.appendChild(directLink);
-     const vlcBtn=document.createElement("button");
-     vlcBtn.textContent="Abrir con VLC";
-     vlcBtn.addEventListener("click",()=>{
-      const fallback=encodeURIComponent(parsed.href);
-      const intent="intent://"+parsed.host+parsed.pathname+parsed.search+
-       "#Intent;scheme="+parsed.protocol.slice(0,-1)+";package=org.videolan.vlc;S.browser_fallback_url="+fallback+";end";
-      window.location.assign(intent);
-     });
+     const vlcBtn=document.createElement("a");
+     const fallback=encodeURIComponent(parsed.href);
+     vlcBtn.href="intent://"+parsed.host+parsed.pathname+parsed.search+
+      "#Intent;scheme="+parsed.protocol.slice(0,-1)+";package=org.videolan.vlc;S.browser_fallback_url="+fallback+";end";
+     vlcBtn.textContent="▶ Reproducir en VLC";
+     vlcBtn.className="button";
+     vlcBtn.style.display="inline-block";
+     vlcBtn.style.marginTop="10px";
+     vlcBtn.style.padding="12px 16px";
+     vlcBtn.style.textDecoration="none";
+     vlcBtn.style.cursor="pointer";
+     vlcBtn.setAttribute("aria-label","Abrir el enlace de vídeo directamente en VLC para Android");
      btn.replaceWith(vlcBtn);
-     status("files","Enlace directo obtenido. Primero puedes pulsar el enlace visible para comprobar la reproducción; el botón abre VLC.");
+     status("files","Enlace directo obtenido. En tu Samsung, pulsa «Reproducir en VLC» y acepta abrir VLC si Android lo pregunta. No pulses el enlace directo azul, porque el navegador puede descargarlo.");
     }catch(e){
      btn.disabled=false;btn.textContent="Reintentar obtener enlace";
      status("files","No se pudo obtener el enlace directo: "+e.message);
