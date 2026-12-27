@@ -204,14 +204,15 @@ $("refreshFiles").addEventListener("click",async()=>{
      directLink.textContent="Enlace directo listo — pulsar para reproducir";
      directLink.style.display="inline-block";
      directBox.appendChild(directLink);
-     btn.textContent="Abrir con VLC";
-     btn.disabled=false;
-     btn.onclick=()=>{
+     const vlcBtn=document.createElement("button");
+     vlcBtn.textContent="Abrir con VLC";
+     vlcBtn.addEventListener("click",()=>{
       const fallback=encodeURIComponent(parsed.href);
       const intent="intent://"+parsed.host+parsed.pathname+parsed.search+
        "#Intent;scheme="+parsed.protocol.slice(0,-1)+";package=org.videolan.vlc;S.browser_fallback_url="+fallback+";end";
       window.location.assign(intent);
-     };
+     });
+     btn.replaceWith(vlcBtn);
      status("files","Enlace directo obtenido. Primero puedes pulsar el enlace visible para comprobar la reproducción; el botón abre VLC.");
     }catch(e){
      btn.disabled=false;btn.textContent="Reintentar obtener enlace";
@@ -219,7 +220,6 @@ $("refreshFiles").addEventListener("click",async()=>{
     }
    });
    row.append(title,btn,directBox);container.appendChild(row);
-   row.append(title,btn);container.appendChild(row);
   });
  }catch(e){status("files","Error consultando archivos: "+e.message);}
 });
