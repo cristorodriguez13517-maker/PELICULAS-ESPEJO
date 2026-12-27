@@ -362,6 +362,13 @@ body {
     margin-top:320px!important;
   }
 }
+
+/* Selector de reproducción para películas magnet */
+.torrent-choice-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px}
+.torrent-choice{width:min(440px,100%);background:#171b24;border:1px solid #465064;border-radius:16px;padding:22px;color:#fff;box-shadow:0 18px 60px #000}
+.torrent-choice h2{margin:0 0 8px;font-size:21px}.torrent-choice p{color:#c6ccda;line-height:1.45;margin:8px 0 18px}
+.torrent-choice button{display:block;width:100%;margin:10px 0;padding:14px;border:0;border-radius:9px;font-size:16px;font-weight:bold;background:#287be8;color:white}
+.torrent-choice button.alt{background:#198754}.torrent-choice button.close{background:#414958}
 </style>
 </head>
 
@@ -572,6 +579,21 @@ function abrirSmartTube(url){
     window.open(u.href,'_blank','noopener');
 }
 
+
+function mostrarOpcionesTorrent(magnet,title){
+ const old=document.getElementById('torrentChoiceBackdrop');if(old)old.remove();
+ const overlay=document.createElement('div');overlay.id='torrentChoiceBackdrop';overlay.className='torrent-choice-backdrop';
+ const box=document.createElement('div');box.className='torrent-choice';
+ const h=document.createElement('h2');h.textContent=title||'Reproducir película';
+ const p=document.createElement('p');p.textContent='Elige cómo quieres reproducir este contenido.';
+ const ace=document.createElement('button');ace.textContent='▶ Reproducir con AceStream';
+ ace.addEventListener('click',()=>{overlay.remove();window.location.href=magnet;});
+ const ad=document.createElement('button');ad.className='alt';ad.textContent='▶ AllDebrid / VLC';
+ ad.addEventListener('click',()=>{window.location.href='alldebrid-pruebas.html?magnet='+encodeURIComponent(magnet);});
+ const close=document.createElement('button');close.className='close';close.textContent='Cancelar';close.addEventListener('click',()=>overlay.remove());
+ box.append(h,p,ace,ad,close);overlay.appendChild(box);overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});document.body.appendChild(overlay);
+}
+
 /* CREAR CARÁTULAS */
 
 function renderMovies() {
@@ -613,7 +635,7 @@ function renderMovies() {
                 abrirSmartTube(youtubeSource);
             } else if (isTorrent) {
                 selectMovie(card);
-                alert('La película ya aparece en el catálogo. La reproducción del magnet todavía no está conectada a AllDebrid/AceStream.');
+                mostrarOpcionesTorrent(movie.magnet, getTitle(movie));
             }
         });
 
