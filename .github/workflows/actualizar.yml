@@ -1,0 +1,48 @@
+name: Actualizar catalogo SHARKTV
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias
+        run: pip install requests pillow
+
+      - name: Actualizar catálogo
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: python actualizar.py
+
+      - name: Guardar catálogo actualizado
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add peliculas.json
+
+          if ! git diff --cached --quiet; then
+            git commit -m "Actualizar catalogo de peliculas"
+
+            git pull --rebase origin main
+
+            git push origin main
+          else
+            echo "No hay cambios en el catálogo"
+          fi
