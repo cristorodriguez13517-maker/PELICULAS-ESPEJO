@@ -148,8 +148,17 @@ $("refreshFiles").addEventListener("click",async()=>{
  try{
   status("files","Consultando estado…");
   const s=await request("/v4.1/magnet/status",{method:"POST",auth:true,body:form({id})});
-  const m=(s.magnets||[]).find(x=>String(x.id)===id)||(s.magnets||[])[0];
-  if(!m){status("files","No se encontró el magnet. Respuesta: "+JSON.stringify(s));return;}
+  // La API puede devolver magnets como array o como objeto; normalizamos ambos formatos.
+  const candidates=[];
+  function collectMagnets(node){
+   if(Array.isArray(node)){node.forEach(collectMagnets);return;}
+   if(!node||typeof node!=="object")return;
+   if(node.id!==undefined || node.statusCode!==undefined || node.status!==undefined){candidates.push(node);return;}
+   Object.values(node).forEach(collectMagnets);
+  }
+  collectMagnets(s.magnets!==undefined?s.magnets:s);
+  const m=candidates.find(x=>String(x.id)===id)||candidates[0];
+  if(!m){status("files","No se encontró el magnet en la respuesta de estado. Respuesta recibida: "+JSON.stringify(s));return;}
   status("files","Estado: "+(m.status||m.statusCode||"desconocido")+" · "+(m.filename||""));
   if(m.statusCode!==4 && m.status!=="Ready"){status("files","El magnet aún no está listo. Vuelve a consultar más tarde.");return;}
   const f=await request("/v4/magnet/files",{method:"POST",auth:true,body:form({id})});
