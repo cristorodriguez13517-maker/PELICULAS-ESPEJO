@@ -578,8 +578,9 @@ function renderMovies() {
     movieRow.replaceChildren();
     selectedMovie = null;
 
+    // Mostrar tanto las películas de YouTube como las añadidas mediante magnet.
     const validMovies = movies.filter(movie =>
-        movie && getYoutubeUrl(movie)
+        movie && (getYoutubeUrl(movie) || (typeof movie.magnet === 'string' && movie.magnet.startsWith('magnet:?xt=urn:btih:')))
     );
 
     if (!validMovies.length) {
@@ -600,13 +601,21 @@ function renderMovies() {
         card.className = 'movie';
         card.tabIndex = 0;
         const youtubeSource = getYoutubeUrl(movie);
-        const continueId = String(movie.id || movie.tmdb_id || youtubeSource);
+        const isTorrent = !youtubeSource && typeof movie.magnet === 'string' && movie.magnet.startsWith('magnet:?xt=urn:btih:');
+        const continueId = String(movie.id || movie.tmdb_id || youtubeSource || movie.magnet);
         card.dataset.id = continueId;
-        card.dataset.sourceUrl = youtubeSource;
-        card.href = youtubeSource;
-        card.target = '_blank';
-        card.rel = 'noopener noreferrer';
-        card.addEventListener('click', event => { event.preventDefault(); abrirSmartTube(youtubeSource); });
+        card.dataset.sourceUrl = youtubeSource || (isTorrent ? movie.magnet : '');
+        card.dataset.type = isTorrent ? 'torrent' : 'youtube';
+        card.href = youtubeSource || '#';
+        card.addEventListener('click', event => {
+            event.preventDefault();
+            if (youtubeSource) {
+                abrirSmartTube(youtubeSource);
+            } else if (isTorrent) {
+                selectMovie(card);
+                alert('La película ya aparece en el catálogo. La reproducción del magnet todavía no está conectada a AllDebrid/AceStream.');
+            }
+        });
 
         card.dataset.title = getTitle(movie);
         card.dataset.logo = movie.logo_manual || movie.logo ||
