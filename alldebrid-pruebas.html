@@ -91,21 +91,19 @@ function infohashOf(value){
 async function localizarMagnetExistente(){
  if(!incomingMagnet)return;
  $("magnet").value=incomingMagnet;
- if(!key()){status("magnetStatus","Magnet recibido. Conecta primero tu cuenta AllDebrid; después se buscará en los magnets que ya tienes guardados.");return;}
+ if(!key()){status("magnetStatus","Magnet recibido. Conecta tu cuenta con el PIN y vuelve a pulsar «AllDebrid / VLC» en la carátula.");return;}
  try{
-  status("magnetStatus","Buscando este magnet entre los que ya tienes en AllDebrid…");
-  const data=await request("/v4.1/magnet/status",{method:"POST",auth:true});
-  const list=Array.isArray(data.magnets)?data.magnets:[];
-  const wanted=infohashOf(incomingMagnet);
-  const found=list.find(item=>String(item.hash||item.magnet||"").toLowerCase().includes(wanted)||infohashOf(item.magnet)===wanted);
-  if(found){
-   $("magnetId").value=String(found.id);
-   status("magnetStatus","Encontrado en tu cuenta AllDebrid (ID "+found.id+"). No se volverá a subir. Consultando archivos…");
-   $("refreshFiles").click();
-  }else{
-   status("magnetStatus","No aparece entre los magnets actuales de esta cuenta. No se ha subido nada. Si tienes autorización para este contenido y quieres añadirlo, usa el botón de envío manual.");
-  }
- }catch(e){status("magnetStatus","No se pudo buscar en tu cuenta: "+e.message+". No se ha vuelto a subir el magnet.");}
+  status("magnetStatus","Preparando el magnet en tu cuenta AllDebrid…");
+  // El listado global de status no incluye el infohash; por eso no permite
+  // relacionar de forma fiable una carátula con un ID. Upload devuelve el ID.
+  const data=await request("/v4/magnet/upload",{method:"POST",auth:true,body:form({"magnets[]":incomingMagnet})});
+  const list=Array.isArray(data.magnets)?data.magnets:(data.magnets&&typeof data.magnets==="object"?Object.values(data.magnets):[]);
+  const found=list.find(x=>x&&x.id);
+  if(!found)throw new Error("AllDebrid no devolvió el ID del magnet: "+JSON.stringify(data));
+  $("magnetId").value=String(found.id);
+  status("magnetStatus","Magnet enviado a AllDebrid. ID "+found.id+". Esperando a que esté listo para VLC…");
+  $("refreshFiles").click();
+ }catch(e){status("magnetStatus","No se pudo preparar el magnet: "+e.message);}
 }
 
 $("startPin").addEventListener("click",async()=>{
@@ -174,20 +172,31 @@ $("refreshFiles").addEventListener("click",async()=>{
  if(!id){status("files","Añade un magnet y utiliza su ID.");return;}
  try{
   status("files","Consultando estado…");
-  const s=await request("/v4.1/magnet/status",{method:"POST",auth:true,body:form({id})});
-  // La API puede devolver magnets como array o como objeto; normalizamos ambos formatos.
-  const candidates=[];
+  let s=await request("/v4.1/magnet/status",{method:"POST",auth:true,body:form({id})});
+  // Consultar de nuevo mientras AllDebrid termina de preparar el contenido.
+  let candidates=[];
   function collectMagnets(node){
    if(Array.isArray(node)){node.forEach(collectMagnets);return;}
    if(!node||typeof node!=="object")return;
    if(node.id!==undefined || node.statusCode!==undefined || node.status!==undefined){candidates.push(node);return;}
    Object.values(node).forEach(collectMagnets);
   }
-  collectMagnets(s.magnets!==undefined?s.magnets:s);
-  const m=candidates.find(x=>String(x.id)===id)||candidates[0];
-  if(!m){status("files","No se encontró el magnet en la respuesta de estado. Respuesta recibida: "+JSON.stringify(s));return;}
-  status("files","Estado: "+(m.status||m.statusCode||"desconocido")+" · "+(m.filename||""));
-  if(m.statusCode!==4 && m.status!=="Ready"){status("files","El magnet aún no está listo. Vuelve a consultar más tarde.");return;}
+  function extractMagnet(data){
+   candidates=[];
+   collectMagnets(data.magnets!==undefined?data.magnets:data);
+   return candidates.find(x=>String(x.id)===id)||candidates[0]||null;
+  }
+  let m=extractMagnet(s);
+  for(let attempt=0;m && m.statusCode!==4 && m.status!=="Ready" && attempt<36;attempt++){
+   if(m.statusCode>=5){throw new Error("AllDebrid informa de un error en el magnet: "+(m.status||m.statusCode));}
+   status("files","AllDebrid está preparando el contenido ("+(m.status||"procesando")+"). Esperando…");
+   await new Promise(resolve=>setTimeout(resolve,5000));
+   s=await request("/v4.1/magnet/status",{method:"POST",auth:true,body:form({id})});
+   m=extractMagnet(s);
+  }
+  if(!m){status("files","No se encontró el magnet en la respuesta de estado: "+JSON.stringify(s));return;}
+  if(m.statusCode!==4 && m.status!=="Ready"){status("files","El magnet todavía no está listo. Pulsa «Consultar estado y archivos» más tarde.");return;}
+  status("files","Magnet listo. Buscando el archivo de vídeo…");
   const f=await request("/v4/magnet/files",{method:"POST",auth:true,body:form({"id[]":id})});
   const container=$("files");container.textContent="";
   const entries=[];
@@ -200,6 +209,13 @@ $("refreshFiles").addEventListener("click",async()=>{
   }
   walk(f);
   if(!entries.length){container.textContent="AllDebrid no devolvió enlaces de archivo en el formato esperado. Respuesta: "+JSON.stringify(f);return;}
+  // Priorizar automáticamente el archivo de vídeo más grande del torrent.
+  const videoExt=/\\.(mkv|mp4|avi|m4v|mov|webm|ts|mpeg|mpg|wmv)$/i;
+  entries.sort((a,b)=>{
+   const av=videoExt.test(a.name||"")?1:0, bv=videoExt.test(b.name||"")?1:0;
+   if(av!==bv)return bv-av;
+   return Number(b.size||0)-Number(a.size||0);
+  });
   entries.forEach((file,i)=>{
    const row=document.createElement("div");row.className="file";
    const title=document.createElement("div");title.textContent=file.name||file.filename||("Archivo "+(i+1));
@@ -299,6 +315,11 @@ $("refreshFiles").addEventListener("click",async()=>{
      vlcBtn.setAttribute("aria-label","Abrir el enlace de vídeo directamente en VLC para Android");
      vlcBtn.addEventListener("click",()=>{ window.location.href=intent; });
      directBox.appendChild(vlcBtn);
+     // Lanzamiento automático; el botón queda visible por si Android bloquea el intento.
+     if(i===0){
+      status("files","Enlace directo obtenido. Abriendo VLC…");
+      setTimeout(()=>{ window.location.href=intent; },350);
+     }
      btn.textContent="Enlace directo obtenido";
      btn.disabled=true;
      let copied=false;
