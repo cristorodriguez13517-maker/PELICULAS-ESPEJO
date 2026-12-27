@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SharkTV · Pruebas AllDebrid</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#10131a;color:#f4f6fb}
+body{max-width:760px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:1.55rem;margin-bottom:6px}p{color:#b9c1d0;line-height:1.5}
+.card{background:#1b202b;border:1px solid #30394a;border-radius:14px;padding:18px;margin:16px 0}
+button{background:#2478e8;color:white;border:0;border-radius:9px;padding:11px 15px;font-weight:650;cursor:pointer;margin:5px 5px 5px 0}
+button.secondary{background:#384355}button.danger{background:#9e3038}
+input{box-sizing:border-box;width:100%;padding:12px;border-radius:8px;border:1px solid #465269;background:#111722;color:white;margin:7px 0 12px}
+label{font-weight:600}small{color:#aab4c5}.status{white-space:pre-wrap;background:#0c1119;border-radius:9px;padding:12px;min-height:44px;overflow-wrap:anywhere}
+a{color:#8bbcff}.hidden{display:none}.file{padding:10px;border-bottom:1px solid #354052}
+</style>
+</head>
+<body>
+<h1>SharkTV · Pruebas AllDebrid</h1>
+<p>Zona de pruebas aislada. La autorización se guarda únicamente en este navegador; no se escribe en GitHub ni en el catálogo. Usa solo magnets de contenido propio, de dominio público o autorizado.</p>
+
+<section class="card">
+<h2>1. Conectar cuenta AllDebrid</h2>
+<div id="notConnected">
+<button id="startPin">Generar PIN de autorización</button>
+<div id="pinBox" class="hidden">
+<p>Introduce este PIN en AllDebrid:</p><h1 id="pinCode">—</h1>
+<p><a id="pinLink" target="_blank" rel="noopener">Abrir página de autorización</a></p>
+<small id="pinExpiry"></small>
+</div>
+</div>
+<div id="connected" class="hidden">
+<p id="accountStatus">Cuenta conectada en este navegador.</p>
+<button id="checkAccount" class="secondary">Comprobar cuenta</button>
+<button id="disconnect" class="danger">Desconectar y borrar clave local</button>
+</div>
+<div id="authStatus" class="status" role="status">Sin conectar.</div>
+</section>
+
+<section class="card">
+<h2>2. Añadir magnet a tu cuenta</h2>
+<label for="magnet">Magnet URI o infohash</label>
+<input id="magnet" placeholder="magnet:?xt=urn:btih:…">
+<button id="addMagnet">Enviar magnet a AllDebrid</button>
+<div id="magnetStatus" class="status" role="status">Esperando un magnet.</div>
+</section>
+
+<section class="card">
+<h2>3. Consultar archivos y probar VLC</h2>
+<label for="magnetId">ID del magnet en AllDebrid</label>
+<input id="magnetId" placeholder="Se rellena al añadir un magnet">
+<button id="refreshFiles" class="secondary">Consultar estado y archivos</button>
+<div id="files" class="status">Todavía no hay archivos.</div>
+</section>
+
+<script>
+(function(){
+"use strict";
+const API="https://api.alldebrid.com";
+const KEY_NAME="sharktv_alldebrid_apikey";
+const $=id=>document.getElementById(id);
+let pinTimer=null, pinExpires=0, currentPin=null;
+const key=()=>localStorage.getItem(KEY_NAME)||"";
+function status(id,msg){$(id).textContent=msg;}
+function showConnection(){
+ const ok=!!key();
+ $("notConnected").classList.toggle("hidden",ok);
+ $("connected").classList.toggle("hidden",!ok);
+ if(ok) status("authStatus","Autorización guardada en este navegador.");
+}
+async function request(path,{method="GET",body=null,auth=false}={}){
+ const headers={};
+ if(auth) headers.Authorization="Bearer "+key();
+ if(body) headers["Content-Type"]="application/x-www-form-urlencoded";
+ const response=await fetch(API+path,{method,headers,body});
+ const data=await response.json();
+ if(!response.ok||data.status!=="success"){
+  const err=data.error||{};
+  throw new Error((err.code?err.code+": ":"")+(err.message||("HTTP "+response.status)));
+ }
+ return data.data||{};
+}
+function form(values){return new URLSearchParams(values).toString();}
+$("startPin").addEventListener("click",async()=>{
+ try{
+  status("authStatus","Solicitando PIN…");
+  const d=await request("/v4.1/pin/get");
+  currentPin={pin:d.pin,check:d.check};
+  pinExpires=Date.now()+((d.expires_in||600)*1000);
+  $("pinCode").textContent=d.pin;
+  $("pinLink").href=d.user_url||"https://alldebrid.com/pin/";
+  $("pinBox").classList.remove("hidden");
+  $("pinExpiry").textContent="El PIN caduca en unos 10 minutos. Deja esta página abierta.";
+  status("authStatus","Esperando a que autorices el PIN en AllDebrid…");
+  if(pinTimer)clearInterval(pinTimer);
+  pinTimer=setInterval(checkPin,5000);
+ }catch(e){status("authStatus","No se pudo generar el PIN: "+e.message+". Si el navegador informa de CORS, hará falta un Worker intermedio.");}
+});
+async function checkPin(){
+ if(!currentPin)return;
+ if(Date.now()>pinExpires){clearInterval(pinTimer);pinTimer=null;status("authStatus","El PIN ha caducado. Genera uno nuevo.");return;}
+ try{
+  const d=await request("/v4/pin/check",{method:"POST",body:form(currentPin)});
+  if(d.activated&&d.apikey){
+   clearInterval(pinTimer);pinTimer=null;
+   localStorage.setItem(KEY_NAME,d.apikey);
+   currentPin=null;
+   $("pinBox").classList.add("hidden");
+   showConnection();
+   status("authStatus","¡Cuenta autorizada! La clave queda guardada en este navegador para próximas sesiones.");
+   await checkAccount();
+  }
+ }catch(e){clearInterval(pinTimer);pinTimer=null;status("authStatus","Error comprobando el PIN: "+e.message);}
+}
+async function checkAccount(){
+ try{
+  const d=await request("/v4/user",{auth:true});
+  const u=d.user||{};
+  const name=u.username||u.email||"cuenta conectada";
+  $("accountStatus").textContent="Conectado: "+name+(u.isPremium?" · Premium":"");
+  status("authStatus","Conexión válida. "+name+(u.isPremium?" (Premium).":" (revisa el tipo de cuenta)."));
+ }catch(e){status("authStatus","No se pudo validar la cuenta: "+e.message);}
+}
+$("checkAccount").addEventListener("click",checkAccount);
+$("disconnect").addEventListener("click",()=>{
+ if(!confirm("¿Borrar la autorización guardada en este navegador?"))return;
+ localStorage.removeItem(KEY_NAME);showConnection();status("authStatus","Clave local borrada. La autorización de AllDebrid puede seguir activa en tu cuenta.");
+});
+$("addMagnet").addEventListener("click",async()=>{
+ const magnet=$("magnet").value.trim();
+ if(!key()){status("magnetStatus","Primero conecta tu cuenta AllDebrid.");return;}
+ if(!magnet){status("magnetStatus","Introduce un magnet o infohash.");return;}
+ try{
+  status("magnetStatus","Enviando magnet…");
+  const d=await request("/v4/magnet/upload",{method:"POST",auth:true,body:form({magnets:magnet})});
+  const list=d.magnets||[];
+  if(!list.length){status("magnetStatus","AllDebrid no devolvió un magnet. Respuesta: "+JSON.stringify(d));return;}
+  const m=list[0];
+  $("magnetId").value=m.id||"";
+  status("magnetStatus","Magnet enviado. ID: "+(m.id||"no indicado")+" · Estado: "+(m.name||m.filename||m.error?.message||"recibido")+". Consulta su estado en el apartado siguiente.");
+ }catch(e){status("magnetStatus","Error al enviar: "+e.message+". Si aparece un error CORS, habrá que conectar esta página a un Worker seguro.");}
+});
+$("refreshFiles").addEventListener("click",async()=>{
+ const id=$("magnetId").value.trim();
+ if(!key()){status("files","Primero conecta AllDebrid.");return;}
+ if(!id){status("files","Añade un magnet y utiliza su ID.");return;}
+ try{
+  status("files","Consultando estado…");
+  const s=await request("/v4.1/magnet/status",{method:"POST",auth:true,body:form({id})});
+  const m=(s.magnets||[]).find(x=>String(x.id)===id)||(s.magnets||[])[0];
+  if(!m){status("files","No se encontró el magnet. Respuesta: "+JSON.stringify(s));return;}
+  status("files","Estado: "+(m.status||m.statusCode||"desconocido")+" · "+(m.filename||""));
+  if(m.statusCode!==4 && m.status!=="Ready"){status("files","El magnet aún no está listo. Vuelve a consultar más tarde.");return;}
+  const f=await request("/v4/magnet/files",{method:"POST",auth:true,body:form({id})});
+  const container=$("files");container.textContent="";
+  const entries=[];
+  function walk(node){
+   if(Array.isArray(node)){node.forEach(walk);return;}
+   if(node&&typeof node==="object"){
+    if(node.link && (node.name||node.filename))entries.push(node);
+    Object.values(node).forEach(walk);
+   }
+  }
+  walk(f);
+  if(!entries.length){container.textContent="AllDebrid no devolvió enlaces de archivo en el formato esperado. Respuesta: "+JSON.stringify(f);return;}
+  entries.forEach((file,i)=>{
+   const row=document.createElement("div");row.className="file";
+   const title=document.createElement("div");title.textContent=file.name||file.filename||("Archivo "+(i+1));
+   const btn=document.createElement("button");btn.textContent="Abrir con VLC";
+   btn.addEventListener("click",async()=>{
+    try{
+     const u=await request("/v4/link/unlock",{method:"POST",auth:true,body:form({link:file.link})});
+     const direct=u.link;
+     if(!direct)throw new Error("AllDebrid no devolvió un enlace directo.");
+     const intent="intent://"+direct.replace(/^https?:\/\//,"")+"#Intent;scheme=https;package=org.videolan.vlc;type=video/*;end";
+     window.location.href=intent;
+     setTimeout(()=>{window.open(direct,"_blank","noopener");},900);
+    }catch(e){alert("No se pudo preparar la reproducción: "+e.message);}
+   });
+   row.append(title,btn);container.appendChild(row);
+  });
+ }catch(e){status("files","Error consultando archivos: "+e.message);}
+});
+showConnection();
+if(key())checkAccount();
+})();
+</script>
+</body>
+</html>
