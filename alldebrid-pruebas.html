@@ -173,9 +173,27 @@ $("refreshFiles").addEventListener("click",async()=>{
      const u=await request("/v4/link/unlock",{method:"POST",auth:true,body:form({link:file.link})});
      const direct=u.link;
      if(!direct)throw new Error("AllDebrid no devolvió un enlace directo.");
-     const intent="intent://"+direct.replace(/^https?:\/\//,"")+"#Intent;scheme=https;package=org.videolan.vlc;type=video/*;end";
-     window.location.href=intent;
-     setTimeout(()=>{window.open(direct,"_blank","noopener");},900);
+     let parsed;
+     try { parsed=new URL(direct); } catch { throw new Error("AllDebrid devolvió una URL no válida."); }
+     if(parsed.protocol!=="https:" && parsed.protocol!=="http:") throw new Error("El enlace directo no usa HTTP/HTTPS.");
+     const fallback=encodeURIComponent(parsed.href);
+     const intent="intent://"+parsed.host+parsed.pathname+parsed.search+
+       "#Intent;scheme="+parsed.protocol.slice(0,-1)+
+       ";package=org.videolan.vlc"+
+       ";S.browser_fallback_url="+fallback+";end";
+     status("files","Enlace directo obtenido. Abriendo VLC…");
+     // Navegadores Android reconocen este formato de intent para abrir VLC.
+     window.location.assign(intent);
+     // Deja un enlace manual visible por si el navegador/TV bloquea intents.
+     const fallbackLink=document.createElement("a");
+     fallbackLink.href=parsed.href;
+     fallbackLink.target="_blank";
+     fallbackLink.rel="noopener";
+     fallbackLink.textContent="Si VLC no se abre, pulsa aquí para abrir el enlace directo";
+     fallbackLink.style.display="block";
+     fallbackLink.style.marginTop="10px";
+     row.appendChild(fallbackLink);
+     status("files","Enlace directo preparado. Si VLC no se abre automáticamente, usa el enlace manual que aparece debajo del archivo.");
     }catch(e){alert("No se pudo preparar la reproducción: "+e.message);}
    });
    row.append(title,btn);container.appendChild(row);
