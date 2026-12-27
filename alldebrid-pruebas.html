@@ -132,9 +132,8 @@ async function checkPin(){
    currentPin=null;
    $("pinBox").classList.add("hidden");
    showConnection();
-status("authStatus","¡Cuenta conectada! Vuelve al catálogo y pulsa otra vez «AllDebrid / VLC» para abrir el contenido en VLC.");
-   status("authStatus","¡Cuenta autorizada! La clave queda guardada en este navegador para próximas sesiones.");
    await checkAccount();
+   status("authStatus","¡Cuenta conectada! Vuelve al catálogo y pulsa otra vez «AllDebrid / VLC» para abrir el contenido en VLC.");
   }
  }catch(e){clearInterval(pinTimer);pinTimer=null;status("authStatus","Error comprobando el PIN: "+e.message);}
 }
