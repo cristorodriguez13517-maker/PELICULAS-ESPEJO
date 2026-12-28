@@ -52,6 +52,7 @@ let updatedCatalog=null;
 const $=id=>document.getElementById(id);
 function say(message){$('status').hidden=false;$('status').textContent=message}
 function validMagnet(value){return /^magnet:\?xt=urn:btih:[a-z0-9]{32,40}/i.test(value.trim())}
+function normalizeQuality(value){const q=String(value||'').toUpperCase();if(/4K|2160|UHD/.test(q))return '4K';if(/FHD|FULL HD|1080/.test(q))return 'Full HD (1080p)';if(/HD|720/.test(q))return 'HD (720p)';if(/SD|480/.test(q))return 'SD';return 'Full HD (1080p)'}
 $('previewBtn').addEventListener('click',async()=>{
  const key=$('key').value.trim(), id=$('tmdb').value.trim(), magnet=$('magnet').value.trim(), youtube=$('youtube').value.trim();
  updatedCatalog=null;$('downloadBtn').disabled=true;$('preview').hidden=true;
@@ -79,12 +80,12 @@ $('previewBtn').addEventListener('click',async()=>{
    if(youtube)entry.youtube_url_manual=youtube;
    if(!Array.isArray(entry.fuentes))entry.fuentes=[];
    if(!entry.fuentes.length&&validMagnet(entry.magnet)){
-    entry.fuentes.push({calidad:entry.quality||'Full HD (1080p)',magnet:entry.magnet});
+    entry.fuentes.push({calidad:normalizeQuality(entry.quality),magnet:entry.magnet});
    }
    if(magnet){
     const quality=$('quality').value;
-    const existingSource=entry.fuentes.findIndex(x=>String(x.calidad||'').toLowerCase()===quality.toLowerCase());
-    const source={calidad:quality,magnet};
+    const existingSource=entry.fuentes.findIndex(x=>normalizeQuality(x.calidad)===normalizeQuality(quality));
+    const source={calidad:normalizeQuality(quality),magnet};
     if(existingSource>=0)entry.fuentes[existingSource]=source;else entry.fuentes.push(source);
     entry.magnet=entry.fuentes[0].magnet;
     entry.quality=entry.fuentes[0].calidad;
