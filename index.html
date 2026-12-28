@@ -600,7 +600,7 @@ function abrirSmartTube(url){
 
 
 function normalizarCalidadFuente(value){
- const q=String(value||'').toUpperCase().replace(/\\s+/g,' ').trim();
+ const q=String(value||'').toUpperCase().replace(/\s+/g,' ').trim();
  if(/4K|2160|UHD/.test(q))return '4K';
  if(/FHD|FULL HD|1080/.test(q))return 'Full HD (1080p)';
  if(/HD|720/.test(q))return 'HD (720p)';
@@ -608,7 +608,7 @@ function normalizarCalidadFuente(value){
  return q||'Full HD (1080p)';
 }
 function obtenerFuentesMagnet(movie){
- const valid=m=>typeof m==='string'&&/^magnet:\\?xt=urn:btih:/i.test(m.trim());
+ const valid=m=>typeof m==='string'&&/^magnet:\?xt=urn:btih:/i.test(m.trim());
  if(Array.isArray(movie.fuentes)){
   return movie.fuentes.filter(x=>x&&valid(x.magnet)).map(x=>({calidad:normalizarCalidadFuente(x.calidad||x.quality),magnet:x.magnet.trim()}));
  }
