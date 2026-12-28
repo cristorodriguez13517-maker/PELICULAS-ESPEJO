@@ -153,7 +153,20 @@
     "match_status": "encontrada",
     "youtube_url": "https://www.youtube.com/watch?v=_CWL8E5p_ks",
     "logo_selection_version": 3,
-    "last_tmdb_attempt": "2026-12-13T03:00:45+00:00"
+    "last_tmdb_attempt": "2026-12-13T03:00:45+00:00",
+    "youtube_url_manual": "https://www.youtube.com/watch?v=_CWL8E5p_ks",
+    "fuentes": [
+      {
+        "calidad": "4K",
+        "magnet": "magnet:?xt=urn:btih:a3c60f31556d4acce157a59771b43e9478c0e926&dn=The%20Runner%20(A%20la%20carrera)%20(2026)%20%5B4k%202160p%5D%5BEsp%5D"
+      },
+      {
+        "calidad": "Full HD (1080p)",
+        "magnet": "magnet:?xt=urn:btih:443a86e68ef5b6d30337947d2946fce39f415390&dn=The%20Runner%20(A%20la%20carrera)%20(2026)%20%5BBluray%201080p%5D%5BEsp%5D"
+      }
+    ],
+    "magnet": "magnet:?xt=urn:btih:a3c60f31556d4acce157a59771b43e9478c0e926&dn=The%20Runner%20(A%20la%20carrera)%20(2026)%20%5B4k%202160p%5D%5BEsp%5D",
+    "source_type": "torrent"
   },
   {
     "youtube_id": "JbrFdW_-45E",
