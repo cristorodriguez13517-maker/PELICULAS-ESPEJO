@@ -599,50 +599,56 @@ function abrirSmartTube(url){
 }
 
 
-function mostrarOpcionesTorrent(magnet,title,youtubeUrl){
+function normalizarCalidadFuente(value){
+ const q=String(value||'').toUpperCase().replace(/\\s+/g,' ').trim();
+ if(/4K|2160|UHD/.test(q))return '4K';
+ if(/FHD|FULL HD|1080/.test(q))return 'Full HD (1080p)';
+ if(/HD|720/.test(q))return 'HD (720p)';
+ if(/SD|480/.test(q))return 'SD';
+ return q||'Full HD (1080p)';
+}
+function obtenerFuentesMagnet(movie){
+ const valid=m=>typeof m==='string'&&/^magnet:\\?xt=urn:btih:/i.test(m.trim());
+ if(Array.isArray(movie.fuentes)){
+  return movie.fuentes.filter(x=>x&&valid(x.magnet)).map(x=>({calidad:normalizarCalidadFuente(x.calidad||x.quality),magnet:x.magnet.trim()}));
+ }
+ if(valid(movie.magnet))return [{calidad:normalizarCalidadFuente(movie.quality_manual||movie.quality),magnet:movie.magnet.trim()}];
+ return [];
+}
+function mostrarOpcionesTorrent(movie,title,youtubeUrl){
  const old=document.getElementById('torrentChoiceBackdrop');if(old)old.remove();
  const overlay=document.createElement('div');overlay.id='torrentChoiceBackdrop';overlay.className='torrent-choice-backdrop';
  overlay.tabIndex=-1;overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Opciones de reproducción');
  const box=document.createElement('div');box.className='torrent-choice';
  function closePlaybackMenu(){
   overlay.remove();
-  // Devolver el foco inmediatamente a la carátula seleccionada.
-  // No usar temporizadores: podrían robar el foco a otra carátula
-  // si el usuario vuelve de VLC y navega rápidamente.
   const card=selectedMovie;
   if(card&&card.isConnected)card.focus({preventScroll:true});
  }
  const h=document.createElement('h2');h.textContent=title||'Reproducir película';
- const p=document.createElement('p');p.textContent='Elige cómo quieres reproducir este contenido.';
+ const p=document.createElement('p');p.textContent='Elige la versión que quieres reproducir.';
  box.append(h,p);
- // YouTube tiene siempre su propia opción; solo se activa si la película tiene URL.
- const yt=document.createElement('button');yt.type='button';yt.textContent='▶ YouTube';
- if(youtubeUrl){
-  yt.addEventListener('click',()=>{closePlaybackMenu();abrirSmartTube(youtubeUrl);});
- }else{
-  yt.disabled=true;yt.textContent='YouTube (sin dirección disponible)';
-  yt.title='Esta película no tiene una dirección de YouTube guardada.';
+ const buttons=[];
+ function addButton(label,action,kind){
+  const button=document.createElement('button');button.type='button';button.textContent=label;
+  if(kind)button.className=kind;
+  button.addEventListener('click',action);box.appendChild(button);buttons.push(button);
  }
- // AceStream utiliza exclusivamente la dirección magnet del registro.
- const hasMagnet=typeof magnet==='string'&&/^magnet:\?xt=urn:btih:/i.test(magnet);
- const ace=document.createElement('button');ace.type='button';ace.textContent='▶ AceStream';
- if(hasMagnet){
-  ace.addEventListener('click',()=>{closePlaybackMenu();window.location.href=magnet;});
- }else{
-  ace.disabled=true;ace.textContent='AceStream (sin dirección disponible)';
- }
- // AllDebrid genera su propio enlace de reproducción y lo entrega a VLC.
- const ad=document.createElement('button');ad.type='button';ad.className='alt';ad.textContent='▶ AllDebrid / VLC';
- if(hasMagnet){
-  ad.addEventListener('click',()=>{closePlaybackMenu();if(typeof window.iniciarAllDebridEnModal==='function')window.iniciarAllDebridEnModal(magnet,title);else alert('No se ha podido iniciar AllDebrid. Recarga SharkTV.');});
- }else{
-  ad.disabled=true;ad.textContent='AllDebrid / VLC (sin dirección disponible)';
- }
- const close=document.createElement('button');close.type='button';close.className='close';close.textContent='Cancelar';close.addEventListener('click',closePlaybackMenu);
- box.append(yt,ad,ace,close);overlay.appendChild(box);
+ if(youtubeUrl)addButton('▶ YouTube',()=>{closePlaybackMenu();abrirSmartTube(youtubeUrl);});
+ const sources=obtenerFuentesMagnet(movie);
+ const order=['4K','Full HD (1080p)','HD (720p)','SD'];
+ sources.sort((a,b)=>order.indexOf(a.calidad)-order.indexOf(b.calidad));
+ sources.forEach(source=>{
+  addButton('▶ '+source.calidad,()=>{
+   closePlaybackMenu();
+   if(typeof window.iniciarAllDebridEnModal==='function')window.iniciarAllDebridEnModal(source.magnet,title);
+   else alert('No se ha podido iniciar AllDebrid. Recarga SharkTV.');
+  },'alt');
+ });
+ addButton('Volver',closePlaybackMenu,'close');
+ overlay.appendChild(box);
  overlay.addEventListener('click',e=>{if(e.target===overlay)closePlaybackMenu();});
  overlay.addEventListener('keydown',e=>{
-  const buttons=Array.from(box.querySelectorAll('button'));
   const current=buttons.indexOf(document.activeElement);
   if(e.key==='ArrowDown'||e.key==='Down'||e.key==='ArrowRight'){
    e.preventDefault();buttons[(current+1+buttons.length)%buttons.length].focus();
@@ -653,7 +659,7 @@ function mostrarOpcionesTorrent(magnet,title,youtubeUrl){
   }
  });
  document.body.appendChild(overlay);
- const first=box.querySelector('button');if(first)first.focus();else overlay.focus();
+ if(buttons.length)buttons[0].focus();else overlay.focus();
 }
 /* CREAR CARÁTULAS */
 
@@ -663,7 +669,7 @@ function renderMovies() {
 
     // Mostrar tanto las películas de YouTube como las añadidas mediante magnet.
     const validMovies = movies.filter(movie =>
-        movie && (getYoutubeUrl(movie) || (typeof movie.magnet === 'string' && movie.magnet.startsWith('magnet:?xt=urn:btih:')))
+        movie && (getYoutubeUrl(movie) || obtenerFuentesMagnet(movie).length > 0)
     );
 
     if (!validMovies.length) {
@@ -684,16 +690,17 @@ function renderMovies() {
         card.className = 'movie';
         card.tabIndex = 0;
         const youtubeSource = getYoutubeUrl(movie);
-        const isTorrent = typeof movie.magnet === 'string' && movie.magnet.startsWith('magnet:?xt=urn:btih:');
-        const continueId = String(movie.id || movie.tmdb_id || youtubeSource || movie.magnet);
+        const movieSources = obtenerFuentesMagnet(movie);
+        const isTorrent = movieSources.length > 0;
+        const continueId = String(movie.id || movie.tmdb_id || youtubeSource || (movieSources[0]&&movieSources[0].magnet) || '');
         card.dataset.id = continueId;
-        card.dataset.sourceUrl = youtubeSource || (isTorrent ? movie.magnet : '');
+        card.dataset.sourceUrl = youtubeSource || (isTorrent ? movieSources[0].magnet : '');
         card.dataset.type = isTorrent ? 'torrent' : 'youtube';
         card.href = youtubeSource || '#';
         card.addEventListener('click', event => {
             event.preventDefault();
             selectMovie(card);
-            mostrarOpcionesTorrent(movie.magnet || '', getTitle(movie), youtubeSource);
+            mostrarOpcionesTorrent(movie, getTitle(movie), youtubeSource);
         });
 
         card.dataset.title = getTitle(movie);
