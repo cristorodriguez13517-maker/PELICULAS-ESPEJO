@@ -1,5 +1,28 @@
 [
   {
+    "title": "Madre Teresa",
+    "tmdb_id": 1292123,
+    "poster": "https://image.tmdb.org/t/p/w780/7eyrkgjBEMPUQLrZyKcRp3vnjCc.jpg",
+    "logo": "https://image.tmdb.org/t/p/w780/3I37eBw8as69l4xdrHfD5bVvKKz.png",
+    "backdrop": "https://image.tmdb.org/t/p/original/b9KYKTIpKbvB5RPbtpwaJu5iek7.jpg",
+    "overview": "Seguimos siete días en un momento crucial de la vida de la Madre Teresa, el periodo en el que decide abandonar el convento de Loreto Entally en Calcuta y crear su propia orden.",
+    "release_date": "2025-12-03",
+    "runtime": 104,
+    "genres": [
+      "Historia",
+      "Drama"
+    ],
+    "quality": "Full HD (1080p)",
+    "source_type": "torrent",
+    "magnet": "magnet:?xt=urn:btih:8dcdcd48aa7cd8392f0c00bb8489f5cd3a02583e&dn=Madre%20Teresa%20(2025)%20%5BBluray%201080p%5D%5BEsp%5D",
+    "fuentes": [
+      {
+        "calidad": "Full HD (1080p)",
+        "magnet": "magnet:?xt=urn:btih:8dcdcd48aa7cd8392f0c00bb8489f5cd3a02583e&dn=Madre%20Teresa%20(2025)%20%5BBluray%201080p%5D%5BEsp%5D"
+      }
+    ]
+  },
+  {
     "youtube_id": "xCDXI-QkRTI",
     "youtube_title": "Scorpion (2026) Full HD 1080p",
     "description": "",
