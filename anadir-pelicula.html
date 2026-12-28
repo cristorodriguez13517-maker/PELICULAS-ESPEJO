@@ -53,6 +53,39 @@ function say(message){$('status').hidden=false;$('status').textContent=message}
 function validMagnet(value){return /^magnet:\?xt=urn:btih:[a-z0-9]{32,40}/i.test(value.trim())}
 function normalizeQuality(value){const q=String(value||'').toUpperCase();if(/4K|2160|UHD/.test(q))return '4K';if(/FHD|FULL HD|1080/.test(q))return 'Full HD (1080p)';if(/HD|720/.test(q))return 'HD (720p)';if(/SD|480/.test(q))return 'SD';return 'Full HD (1080p)'}
 function collectMagnets(){return [...document.querySelectorAll('#magnetRows .magnet-row')].map(row=>({calidad:normalizeQuality(row.querySelector('.quality-input').value),magnet:row.querySelector('.magnet-input').value.trim()})).filter(x=>x.magnet)}
+let lookupTimer=null;
+async function loadExistingMovieByTmdb(){
+ const id=$('tmdb').value.trim();
+ if(!/^\\d+$/.test(id))return;
+ try{
+  say('Buscando la película y recuperando sus direcciones del catálogo…');
+  const response=await fetch(CATALOG_URL,{cache:'no-store'});
+  if(!response.ok)throw new Error('No se pudo leer peliculas.json (HTTP '+response.status+').');
+  const catalog=await response.json();
+  if(!Array.isArray(catalog))throw new Error('El catálogo no tiene el formato esperado.');
+  const entry=catalog.find(x=>String(x.tmdb_id)===String(id));
+  if(!entry){say('Ese ID TMDB todavía no existe en el catálogo. Puedes completar la ficha como una película nueva.');return;}
+  $('youtube').value=entry.youtube_url_manual||entry.youtube_url||(entry.youtube_id?'https://www.youtube.com/watch?v='+entry.youtube_id:'');
+  let sources=Array.isArray(entry.fuentes)?entry.fuentes.filter(x=>x&&x.magnet):[];
+  if(entry.magnet&&!sources.some(x=>String(x.magnet).trim()===String(entry.magnet).trim())){
+   sources.unshift({calidad:entry.quality||'Full HD (1080p)',magnet:entry.magnet});
+  }
+  $('magnetRows').innerHTML='';
+  if(!sources.length)addMagnetRow();
+  else sources.forEach(source=>{
+   addMagnetRow();
+   const row=$('magnetRows').lastElementChild;
+   row.querySelector('.magnet-input').value=source.magnet||'';
+   row.querySelector('.quality-input').value=normalizeQuality(source.calidad||entry.quality);
+  });
+  say('Película encontrada: '+(entry.title||'sin título')+'. Se han recuperado '+sources.length+' magnet(s)'+($('youtube').value?' y la dirección de YouTube.':'.')+' Puedes añadir otra fila sin volver a copiar las direcciones anteriores.');
+ }catch(e){say('No se pudieron recuperar las direcciones: '+e.message);}
+}
+$('tmdb').addEventListener('change',loadExistingMovieByTmdb);
+$('tmdb').addEventListener('blur',()=>{
+ clearTimeout(lookupTimer);
+ lookupTimer=setTimeout(loadExistingMovieByTmdb,250);
+});
 function addMagnetRow(){const row=document.createElement('div');row.className='magnet-row';row.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) 170px auto;gap:8px;margin:8px 0;align-items:start';row.innerHTML='<textarea class="magnet-input" placeholder="magnet:?xt=urn:btih:..." style="min-height:76px"></textarea><select class="quality-input"><option value="4K">4K</option><option value="Full HD (1080p)">Full HD (1080p)</option><option value="HD (720p)">HD (720p)</option><option value="SD">SD</option></select><button type="button" class="secondary remove-magnet" style="margin:0">Quitar</button>';$('magnetRows').appendChild(row)}
 $('addMagnet').addEventListener('click',addMagnetRow);
 $('magnetRows').addEventListener('click',e=>{if(e.target.classList.contains('remove-magnet')){const rows=$('magnetRows').querySelectorAll('.magnet-row');if(rows.length>1)e.target.closest('.magnet-row').remove();else e.target.closest('.magnet-row').querySelector('.magnet-input').value=''}});
@@ -88,7 +121,7 @@ $('previewBtn').addEventListener('click',async()=>{
     entry.fuentes.push({calidad:normalizeQuality(entry.quality),magnet:entry.magnet});
    }
    if(magnets.length){
-    magnets.forEach(source=>{const i=entry.fuentes.findIndex(x=>normalizeQuality(x.calidad)===source.calidad);if(i>=0)entry.fuentes[i]=source;else entry.fuentes.push(source)});
+    magnets.forEach(source=>{const i=entry.fuentes.findIndex(x=>String(x.magnet||'').trim()===source.magnet);if(i>=0)entry.fuentes[i]={...entry.fuentes[i],...source};else entry.fuentes.push(source)});
     entry.magnet=entry.fuentes[0].magnet;entry.quality=entry.fuentes[0].calidad;entry.source_type='torrent';
    }else if(youtube&&!entry.fuentes.length&&!entry.magnet)entry.source_type='youtube';
    catalog[existingIndex]=entry;
