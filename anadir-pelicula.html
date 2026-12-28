@@ -39,11 +39,6 @@ small,.muted{color:#9eabc0}.status{padding:12px;border-radius:8px;background:#0d
 <div id="status" class="status" hidden></div>
 <div id="preview" class="preview" hidden></div>
 </div>
-<div class="card">
-<h2>Guardar en el catálogo</h2>
-<p>Cuando la ficha esté lista, pulsa el botón para actualizar directamente <code>peliculas.json</code> en PELICULAS-ESPEJO. No se modifica el repositorio original.</p>
-<p class="notice">Las direcciones se guardan en la ficha del catálogo: YouTube en <code>youtube_url_manual</code> y cada magnet en <code>fuentes[]</code> con su calidad. En SharkTV solo aparecerán las versiones que tengan una dirección guardada. Si el ID TMDB ya existe, el formulario actualiza esa ficha en lugar de crear un duplicado.</p>
-</div>
 <script>
 const CATALOG_URL='https://raw.githubusercontent.com/cristorodriguez13517-maker/PELICULAS-ESPEJO/main/peliculas.json';
 let updatedCatalog=null;
