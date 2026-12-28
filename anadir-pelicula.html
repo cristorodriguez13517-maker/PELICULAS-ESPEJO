@@ -58,7 +58,7 @@ $('githubToken').addEventListener('change',()=>{try{const value=$('githubToken')
 try{const savedKey=localStorage.getItem(TMDB_KEY_STORAGE);if(savedKey)$('key').value=savedKey}catch(e){}
 $('key').addEventListener('change',()=>{try{const value=$('key').value.trim();if(value)localStorage.setItem(TMDB_KEY_STORAGE,value);else localStorage.removeItem(TMDB_KEY_STORAGE)}catch(e){say('El navegador no permite guardar la clave. Tendrás que introducirla de nuevo la próxima vez.')}});
 function say(message){$('status').hidden=false;$('status').textContent=message}
-function validMagnet(value){return typeof value==='string'&&/^magnet:\\?xt=urn:btih:[a-z0-9]{32,40}/i.test(value.trim())}
+function validMagnet(value){return typeof value==='string'&&/^magnet:\?xt=urn:btih:[a-z0-9]{32,40}/i.test(value.trim())}
 function normalizeQuality(value){const q=String(value||'').toUpperCase();if(/4K|2160|UHD/.test(q))return '4K';if(/FHD|FULL HD|1080/.test(q))return 'Full HD (1080p)';if(/HD|720/.test(q))return 'HD (720p)';if(/SD|480/.test(q))return 'SD';return 'Full HD (1080p)'}
 function collectMagnets(){return [...document.querySelectorAll('#magnetRows .magnet-row')].map(row=>{const input=row.querySelector('.magnet-input');const quality=row.querySelector('.quality-input');return {calidad:normalizeQuality(quality&&quality.value),magnet:input&&typeof input.value==='string'?input.value.trim():''}}).filter(x=>x.magnet)}
 let lookupTimer=null;
@@ -102,6 +102,39 @@ $('previewBtn').addEventListener('click',async()=>{
  try{if(key)localStorage.setItem(TMDB_KEY_STORAGE,key)}catch(e){}
  const workingCatalog=updatedCatalog;
  updatedCatalog=null;$('downloadBtn').disabled=true;$('preview').hidden=true;
+ // Si la película ya existe, no es necesario consultar TMDB: actualizamos su ficha conservando sus metadatos.
+ if(/^\\d+$/.test(id)){
+  try{
+   say('Buscando la película en el catálogo para añadir las direcciones…');
+   const existingResponse=await fetch(CATALOG_URL,{cache:'no-store'});
+   if(!existingResponse.ok)throw new Error('No se pudo leer el catálogo (HTTP '+existingResponse.status+').');
+   const existingCatalog=await existingResponse.json();
+   if(!Array.isArray(existingCatalog))throw new Error('El catálogo no tiene el formato esperado.');
+   const existingIndex=existingCatalog.findIndex(x=>String(x.tmdb_id)===String(id));
+   if(existingIndex>=0){
+    const entry={...existingCatalog[existingIndex]};
+    if(!Array.isArray(entry.fuentes))entry.fuentes=[];
+    if(!entry.fuentes.length&&validMagnet(entry.magnet))entry.fuentes.push({calidad:normalizeQuality(entry.quality),magnet:entry.magnet});
+    for(const source of magnets){
+     if(!validMagnet(source.magnet))throw new Error('Una de las direcciones magnet no es válida.');
+     if(!entry.fuentes.some(x=>String(x&&x.magnet||'').trim()===source.magnet))entry.fuentes.push(source);
+    }
+    if(youtube)entry.youtube_url_manual=youtube;
+    if(entry.fuentes.length){entry.magnet=entry.fuentes[0].magnet;entry.quality=entry.fuentes[0].calidad;entry.source_type='torrent';}
+    else if(youtube&&!entry.magnet)entry.source_type='youtube';
+    existingCatalog[existingIndex]=entry;
+    updatedCatalog=existingCatalog;
+    $('preview').hidden=false;
+    $('preview').innerHTML='<div><h3></h3><p></p><small></small></div>';
+    $('preview').querySelector('h3').textContent=(entry.title||'Película')+' · ficha actualizada';
+    $('preview').querySelector('p').textContent='Se conservan los datos existentes. Se han añadido las nuevas direcciones sin duplicar las anteriores.';
+    $('preview').querySelector('small').textContent='Fuentes: '+entry.fuentes.map(x=>x.calidad).join(', ');
+    $('downloadBtn').disabled=false;
+    say('Película encontrada. Las direcciones están preparadas. Ahora pulsa «Guardar directamente en GitHub».');
+    return;
+   }
+  }catch(e){say('No se pudo actualizar la ficha existente: '+e.message);return;}
+ }
  let validYoutube=false;
  if(youtube){try{const u=new URL(youtube);validYoutube=['youtube.com','www.youtube.com','m.youtube.com','youtu.be','www.youtube-nocookie.com'].includes(u.hostname)}catch{}}
  if(!key||!/^\d+$/.test(id)||(!magnets.length&&!validYoutube)||(youtube&&!validYoutube)||magnets.some(x=>!validMagnet(x.magnet))){say('Revisa la clave TMDB, el código y todas las direcciones. Cada magnet debe ser válido. Añade al menos un magnet o una dirección YouTube.');return}
