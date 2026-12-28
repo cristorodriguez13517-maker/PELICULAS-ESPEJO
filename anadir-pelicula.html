@@ -58,7 +58,7 @@ $('githubToken').addEventListener('change',()=>{try{const value=$('githubToken')
 try{const savedKey=localStorage.getItem(TMDB_KEY_STORAGE);if(savedKey)$('key').value=savedKey}catch(e){}
 $('key').addEventListener('change',()=>{try{const value=$('key').value.trim();if(value)localStorage.setItem(TMDB_KEY_STORAGE,value);else localStorage.removeItem(TMDB_KEY_STORAGE)}catch(e){say('El navegador no permite guardar la clave. Tendrás que introducirla de nuevo la próxima vez.')}});
 function say(message){$('status').hidden=false;$('status').textContent=message}
-function validMagnet(value){return /^magnet:\?xt=urn:btih:[a-z0-9]{32,40}/i.test(value.trim())}
+function validMagnet(value){return typeof value==='string'&&/^magnet:\\?xt=urn:btih:[a-z0-9]{32,40}/i.test(value.trim())}
 function normalizeQuality(value){const q=String(value||'').toUpperCase();if(/4K|2160|UHD/.test(q))return '4K';if(/FHD|FULL HD|1080/.test(q))return 'Full HD (1080p)';if(/HD|720/.test(q))return 'HD (720p)';if(/SD|480/.test(q))return 'SD';return 'Full HD (1080p)'}
 function collectMagnets(){return [...document.querySelectorAll('#magnetRows .magnet-row')].map(row=>{const input=row.querySelector('.magnet-input');const quality=row.querySelector('.quality-input');return {calidad:normalizeQuality(quality&&quality.value),magnet:input&&typeof input.value==='string'?input.value.trim():''}}).filter(x=>x.magnet)}
 let lookupTimer=null;
