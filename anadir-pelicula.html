@@ -55,6 +55,7 @@ function validMagnet(value){return /^magnet:\?xt=urn:btih:[a-z0-9]{32,40}/i.test
 function normalizeQuality(value){const q=String(value||'').toUpperCase();if(/4K|2160|UHD/.test(q))return '4K';if(/FHD|FULL HD|1080/.test(q))return 'Full HD (1080p)';if(/HD|720/.test(q))return 'HD (720p)';if(/SD|480/.test(q))return 'SD';return 'Full HD (1080p)'}
 $('previewBtn').addEventListener('click',async()=>{
  const key=$('key').value.trim(), id=$('tmdb').value.trim(), magnet=$('magnet').value.trim(), youtube=$('youtube').value.trim();
+ const workingCatalog=updatedCatalog;
  updatedCatalog=null;$('downloadBtn').disabled=true;$('preview').hidden=true;
  let validYoutube=false;
  if(youtube){try{const u=new URL(youtube);validYoutube=['youtube.com','www.youtube.com','m.youtube.com','youtu.be','www.youtube-nocookie.com'].includes(u.hostname)}catch{}}
@@ -68,7 +69,7 @@ $('previewBtn').addEventListener('click',async()=>{
   ]);
   if(!movieRes.ok)throw new Error('TMDB no ha encontrado esa película o la clave API no es válida (HTTP '+movieRes.status+').');
   if(!catalogRes.ok)throw new Error('No se pudo leer peliculas.json (HTTP '+catalogRes.status+').');
-  const movie=await movieRes.json(), imageData=imagesRes.ok?await imagesRes.json():{logos:[]}, catalog=await catalogRes.json();
+  const movie=await movieRes.json(), imageData=imagesRes.ok?await imagesRes.json():{logos:[]}, catalog=workingCatalog?JSON.parse(JSON.stringify(workingCatalog)):await catalogRes.json();
   const logos=Array.isArray(imageData.logos)?imageData.logos:[];
   const logoImage=logos.find(x=>x.iso_639_1==='es')||logos.find(x=>x.iso_639_1==='en')||logos.find(x=>x.iso_639_1===null)||logos[0]||null;
   const logo=logoImage&&logoImage.file_path?'https://image.tmdb.org/t/p/w780'+logoImage.file_path:'';
