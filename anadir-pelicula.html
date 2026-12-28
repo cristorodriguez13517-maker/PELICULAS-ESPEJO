@@ -25,7 +25,7 @@ small,.muted{color:#9eabc0}.status{padding:12px;border-radius:8px;background:#0d
 <div class="card">
 <label for="key">Clave API de TMDB</label>
 <input id="key" type="password" autocomplete="off" placeholder="Pega tu clave API de TMDB para esta operación">
-<small>Se usa solo en esta página y no se guarda.</small>
+<small>Se guarda en este navegador para que no tengas que introducirla cada vez. Solo se utiliza para consultar TMDB.</small>
 <label for="tmdb">Código TMDB de la película</label>
 <input id="tmdb" inputmode="numeric" placeholder="Ejemplo: 550">
 <label for="youtube">Dirección de YouTube (opcional)</label>
@@ -46,6 +46,9 @@ small,.muted{color:#9eabc0}.status{padding:12px;border-radius:8px;background:#0d
 const CATALOG_URL='https://raw.githubusercontent.com/cristorodriguez13517-maker/PELICULAS-ESPEJO/main/peliculas.json';
 let updatedCatalog=null;
 const $=id=>document.getElementById(id);
+const TMDB_KEY_STORAGE='sharktv_tmdb_api_key';
+try{const savedKey=localStorage.getItem(TMDB_KEY_STORAGE);if(savedKey)$('key').value=savedKey}catch(e){}
+$('key').addEventListener('change',()=>{try{const value=$('key').value.trim();if(value)localStorage.setItem(TMDB_KEY_STORAGE,value);else localStorage.removeItem(TMDB_KEY_STORAGE)}catch(e){say('El navegador no permite guardar la clave. Tendrás que introducirla de nuevo la próxima vez.')}});
 function say(message){$('status').hidden=false;$('status').textContent=message}
 function validMagnet(value){return /^magnet:\?xt=urn:btih:[a-z0-9]{32,40}/i.test(value.trim())}
 function normalizeQuality(value){const q=String(value||'').toUpperCase();if(/4K|2160|UHD/.test(q))return '4K';if(/FHD|FULL HD|1080/.test(q))return 'Full HD (1080p)';if(/HD|720/.test(q))return 'HD (720p)';if(/SD|480/.test(q))return 'SD';return 'Full HD (1080p)'}
@@ -55,6 +58,7 @@ $('addMagnet').addEventListener('click',addMagnetRow);
 $('magnetRows').addEventListener('click',e=>{if(e.target.classList.contains('remove-magnet')){const rows=$('magnetRows').querySelectorAll('.magnet-row');if(rows.length>1)e.target.closest('.magnet-row').remove();else e.target.closest('.magnet-row').querySelector('.magnet-input').value=''}});
 $('previewBtn').addEventListener('click',async()=>{
  const key=$('key').value.trim(), id=$('tmdb').value.trim(), magnets=collectMagnets(), youtube=$('youtube').value.trim();
+ try{if(key)localStorage.setItem(TMDB_KEY_STORAGE,key)}catch(e){}
  const workingCatalog=updatedCatalog;
  updatedCatalog=null;$('downloadBtn').disabled=true;$('preview').hidden=true;
  let validYoutube=false;
