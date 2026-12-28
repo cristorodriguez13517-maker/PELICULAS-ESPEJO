@@ -43,7 +43,7 @@ small,.muted{color:#9eabc0}.status{padding:12px;border-radius:8px;background:#0d
 <h2>Guardar en el catálogo</h2>
 <p>Cuando la ficha esté lista, pulsa el botón para actualizar directamente <code>peliculas.json</code> en PELICULAS-ESPEJO. No se modifica el repositorio original.</p>
 <p class="notice">Las direcciones se guardan en la ficha del catálogo: YouTube en <code>youtube_url_manual</code> y cada magnet en <code>fuentes[]</code> con su calidad. En SharkTV solo aparecerán las versiones que tengan una dirección guardada. Si el ID TMDB ya existe, el formulario actualiza esa ficha en lugar de crear un duplicado.</p>
-<button id="downloadBtn" disabled>Guardar directamente en GitHub</button>
+<button id="downloadBtn">Guardar directamente en GitHub</button>
 </div>
 <script>
 const CATALOG_URL='https://raw.githubusercontent.com/cristorodriguez13517-maker/PELICULAS-ESPEJO/main/peliculas.json';
@@ -176,12 +176,12 @@ function bytesToBase64(text){
  return btoa(binary);
 }
 $('downloadBtn').addEventListener('click',async()=>{
- if(!updatedCatalog)return;
+ if(!updatedCatalog){say('Antes de guardar, introduce el código TMDB y pulsa «Consultar TMDB y preparar ficha». Cuando termine, vuelve a pulsar «Guardar directamente en GitHub».');$('previewBtn').focus();return;}
  const token=$('githubToken').value.trim();
  if(!token){say('Introduce tu token de GitHub para guardar el catálogo.');$('githubToken').focus();return;}
  try{localStorage.setItem(GITHUB_TOKEN_STORAGE,token)}catch(e){}
  $('downloadBtn').disabled=true;
- say('Conectando con GitHub y preparando la actualización…');
+ say('Conectando con GitHub y preparando la actualización… No cierres esta página.');
  try{
   const headers={'Accept':'application/vnd.github+json','Authorization':'Bearer '+token,'X-GitHub-Api-Version':'2022-11-28'};
   const api='https://api.github.com/repos/'+GITHUB_REPO+'/contents/'+GITHUB_FILE;
