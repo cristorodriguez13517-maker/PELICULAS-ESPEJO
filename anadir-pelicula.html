@@ -60,7 +60,7 @@ $('key').addEventListener('change',()=>{try{const value=$('key').value.trim();if
 function say(message){$('status').hidden=false;$('status').textContent=message}
 function validMagnet(value){return /^magnet:\?xt=urn:btih:[a-z0-9]{32,40}/i.test(value.trim())}
 function normalizeQuality(value){const q=String(value||'').toUpperCase();if(/4K|2160|UHD/.test(q))return '4K';if(/FHD|FULL HD|1080/.test(q))return 'Full HD (1080p)';if(/HD|720/.test(q))return 'HD (720p)';if(/SD|480/.test(q))return 'SD';return 'Full HD (1080p)'}
-function collectMagnets(){return [...document.querySelectorAll('#magnetRows .magnet-row')].map(row=>({calidad:normalizeQuality(row.querySelector('.quality-input').value),magnet:row.querySelector('.magnet-input').value.trim()})).filter(x=>x.magnet)}
+function collectMagnets(){return [...document.querySelectorAll('#magnetRows .magnet-row')].map(row=>{const input=row.querySelector('.magnet-input');const quality=row.querySelector('.quality-input');return {calidad:normalizeQuality(quality&&quality.value),magnet:input&&typeof input.value==='string'?input.value.trim():''}}).filter(x=>x.magnet)}
 let lookupTimer=null;
 async function loadExistingMovieByTmdb(){
  const id=$('tmdb').value.trim();
@@ -98,7 +98,7 @@ function addMagnetRow(){const row=document.createElement('div');row.className='m
 $('addMagnet').addEventListener('click',addMagnetRow);
 $('magnetRows').addEventListener('click',e=>{if(e.target.classList.contains('remove-magnet')){const rows=$('magnetRows').querySelectorAll('.magnet-row');if(rows.length>1)e.target.closest('.magnet-row').remove();else e.target.closest('.magnet-row').querySelector('.magnet-input').value=''}});
 $('previewBtn').addEventListener('click',async()=>{
- const key=$('key').value.trim(), id=$('tmdb').value.trim(), magnets=collectMagnets(), youtube=$('youtube').value.trim();
+ const key=($('key').value||'').trim(), id=($('tmdb').value||'').trim(), magnets=collectMagnets(), youtube=($('youtube').value||'').trim();
  try{if(key)localStorage.setItem(TMDB_KEY_STORAGE,key)}catch(e){}
  const workingCatalog=updatedCatalog;
  updatedCatalog=null;$('downloadBtn').disabled=true;$('preview').hidden=true;
@@ -177,7 +177,7 @@ function bytesToBase64(text){
 }
 $('downloadBtn').addEventListener('click',async()=>{
  if(!updatedCatalog){say('Antes de guardar, introduce el código TMDB y pulsa «Consultar TMDB y preparar ficha». Cuando termine, vuelve a pulsar «Guardar directamente en GitHub».');$('previewBtn').focus();return;}
- const token=$('githubToken').value.trim();
+ const token=($('githubToken').value||'').trim();
  if(!token){say('Introduce tu token de GitHub para guardar el catálogo.');$('githubToken').focus();return;}
  try{localStorage.setItem(GITHUB_TOKEN_STORAGE,token)}catch(e){}
  $('downloadBtn').disabled=true;
