@@ -56,7 +56,7 @@ function collectMagnets(){return [...document.querySelectorAll('#magnetRows .mag
 let lookupTimer=null;
 async function loadExistingMovieByTmdb(){
  const id=$('tmdb').value.trim();
- if(!/^\\d+$/.test(id))return;
+ if(!/^\d+$/.test(id))return;
  try{
   say('Buscando la película y recuperando sus direcciones del catálogo…');
   const response=await fetch(CATALOG_URL,{cache:'no-store'});
