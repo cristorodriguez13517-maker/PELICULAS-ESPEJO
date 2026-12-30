@@ -632,7 +632,29 @@ function mostrarOpcionesTorrent(movie,title,youtubeUrl){
  const youtubeUrls = getYoutubeUrls(movie);
  youtubeUrls.forEach((url,index)=>{
   const label = youtubeUrls.length > 1 ? 'YouTube ' + (index + 1) : 'YouTube';
-  addButton(label,()=>{closePlaybackMenu();abrirSmartTube(url);});
+  // Usar un enlace real, igual que el catálogo KIDS, para que la app
+  // pueda interceptar la navegación y abrir YouTube/SmartTube.
+  const button=document.createElement('a');
+  button.textContent=label;
+  button.href=url;
+  button.target='_blank';
+  button.rel='noopener noreferrer';
+  button.className='youtube-choice';
+  button.style.display='block';
+  button.style.width='100%';
+  button.style.boxSizing='border-box';
+  button.style.textAlign='center';
+  button.style.textDecoration='none';
+  button.style.cursor='pointer';
+  button.addEventListener('click',event=>{
+   if(window.SharkAndroid&&typeof window.SharkAndroid.openYoutube==='function'){
+    event.preventDefault();
+    try{window.SharkAndroid.openYoutube(url);}catch(err){console.error('No se pudo abrir YouTube',err);}
+   }
+   closePlaybackMenu();
+  });
+  box.appendChild(button);
+  buttons.push(button);
  });
  const sources=obtenerFuentesMagnet(movie);
  const qualityOrder=['4K','Full HD (1080p)','HD (720p)','SD'];
