@@ -832,7 +832,11 @@ def main():
     # Revalidar los logos de TMDB en cada actualización del catálogo.
     # Se conserva únicamente un logo manual o una selección válida (color/blanco).
     for ficha in catalog:
-        if not isinstance(ficha, dict) or ficha.get("logo_manual"):
+        if not isinstance(ficha, dict):
+            continue
+        # No reemplazar un logo que ya exista: puede haber sido elegido
+        # manualmente desde el formulario o editando peliculas.json.
+        if ficha.get("logo_manual") or ficha.get("logo"):
             continue
         tmdb_id = ficha.get("tmdb_id")
         if tmdb_id:
