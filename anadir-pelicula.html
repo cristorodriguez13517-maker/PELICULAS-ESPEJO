@@ -107,6 +107,15 @@ $('previewBtn').addEventListener('click',async()=>{
    const existingIndex=existingCatalog.findIndex(x=>String(x.tmdb_id)===String(id));
    if(existingIndex>=0){
     const entry={...existingCatalog[existingIndex]};
+    if(key){
+     try{
+      const ratingResponse=await fetch('https://api.themoviedb.org/3/movie/'+encodeURIComponent(id)+'?api_key='+encodeURIComponent(key)+'&language=es-ES');
+      if(ratingResponse.ok){
+       const ratingData=await ratingResponse.json();
+       entry.vote_average=Number(ratingData.vote_average)||0;
+      }
+     }catch(ratingError){console.warn('No se pudo actualizar la puntuación TMDB',ratingError);}
+    }
     if(!Array.isArray(entry.fuentes))entry.fuentes=[];
     if(!entry.fuentes.length&&validMagnet(entry.magnet))entry.fuentes.push({calidad:normalizeQuality(entry.quality),magnet:entry.magnet});
     for(const source of magnets){
@@ -150,6 +159,7 @@ $('previewBtn').addEventListener('click',async()=>{
   const existing=existingIndex>=0?catalog[existingIndex]:null;
   if(existing){
    const entry={...existing};
+   entry.vote_average=Number(movie.vote_average)||0;
    if(youtube)entry.youtube_url_manual=youtube;
    if(!Array.isArray(entry.fuentes))entry.fuentes=[];
    if(!entry.fuentes.length&&validMagnet(entry.magnet)){
@@ -180,6 +190,7 @@ $('previewBtn').addEventListener('click',async()=>{
    overview:movie.overview||'',
    release_date:movie.release_date||'',
    runtime:movie.runtime||0,
+   vote_average:Number(movie.vote_average)||0,
    genres:(movie.genres||[]).map(g=>g.name),
    quality:magnets.length?magnets[0].calidad:'',
    source_type:magnets.length?'torrent':'youtube'
