@@ -646,20 +646,26 @@ def main():
 
     previous = load_previous_catalog()
 
-    old_by_id = {
-        item["youtube_id"]: item
-        for item in previous
-        if item.get("youtube_id")
-    }
+    old_by_id = {}
+    for item in previous:
+        primary_id = str(item.get("youtube_id") or "").strip()
+        if primary_id:
+            old_by_id[primary_id] = item
+        for source in item.get("youtube_sources", []):
+            if isinstance(source, dict) and source.get("youtube_id"):
+                old_by_id[str(source["youtube_id"]).strip()] = item
 
     # Partir del catálogo anterior para no eliminar fichas manuales o ausentes
     # de la lista actual de YouTube.
     catalog = [dict(item) for item in previous]
-    index_by_youtube_id = {
-        item.get("youtube_id"): index
-        for index, item in enumerate(catalog)
-        if item.get("youtube_id")
-    }
+    index_by_youtube_id = {}
+    for index, item in enumerate(catalog):
+        primary_id = str(item.get("youtube_id") or "").strip()
+        if primary_id:
+            index_by_youtube_id[primary_id] = index
+        for source in item.get("youtube_sources", []):
+            if isinstance(source, dict) and source.get("youtube_id"):
+                index_by_youtube_id[str(source["youtube_id"]).strip()] = index
 
     def add_youtube_source(target, video):
         video_id = str(video.get("youtube_id") or "").strip()
@@ -735,8 +741,11 @@ def main():
                 )
             )
             if should_skip:
+                # No sobrescribir datos de la ficha: solo refrescar los
+                # metadatos técnicos del vídeo y mantener todas las ediciones.
                 merged = dict(old_entry)
-                merged.update(video)
+                merged["youtube_title"] = video.get("youtube_title") or merged.get("youtube_title", "")
+                merged["description"] = video.get("description") or merged.get("description", "")
                 merged["youtube_id"] = old_entry.get("youtube_id") or video_id
                 merged["youtube_url"] = (
                     old_entry.get("youtube_url_manual")
@@ -764,32 +773,18 @@ def main():
             )
 
         if old_entry:
+            # La ficha existente es la fuente de verdad: no sustituir sus
+            # títulos, imágenes, sinopsis, valoración, magnets, calidades ni
+            # campos añadidos desde el formulario. Solo sumar la URL de YouTube.
             merged = dict(old_entry)
-            merged.update(entry)
-            for field in (
-                "title_manual", "poster_manual", "logo_manual",
-                "backdrop_manual", "quality_manual", "age_rating_manual",
-                "youtube_url_manual",
-            ):
-                if old_entry.get(field):
-                    merged[field] = old_entry[field]
-            for field in ("poster", "backdrop", "logo"):
-                manual_field = f"{field}_manual"
-                if old_entry.get(manual_field):
-                    merged[field] = old_entry[manual_field]
-                elif not merged.get(field) and old_entry.get(field):
-                    merged[field] = old_entry[field]
-            if merged.get("title_manual"):
-                merged["title"] = merged["title_manual"]
-            if merged.get("quality_manual"):
-                merged["quality"] = merged["quality_manual"]
-            if merged.get("age_rating_manual"):
-                merged["age_rating"] = format_age_rating(merged["age_rating_manual"])
+            merged["youtube_title"] = video.get("youtube_title") or merged.get("youtube_title", "")
+            merged["description"] = video.get("description") or merged.get("description", "")
             merged["youtube_id"] = old_entry.get("youtube_id") or video_id
             merged["youtube_url"] = (
                 old_entry.get("youtube_url_manual")
                 or old_entry.get("youtube_url")
-                or entry["youtube_url"]
+                or entry.get("youtube_url")
+                or f"https://www.youtube.com/watch?v={video_id}"
             )
             add_youtube_source(merged, video)
             catalog[index_by_youtube_id[video_id]] = merged
