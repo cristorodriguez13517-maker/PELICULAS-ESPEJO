@@ -719,6 +719,8 @@ function renderMovies() {
         card.dataset.runtime = getRuntime(movie);
         card.dataset.genres = getGenres(movie);
         card.dataset.quality = getQuality(movie);
+        card.dataset.rating = Number.isFinite(Number(movie.vote_average)) && Number(movie.vote_average) > 0
+            ? Number(movie.vote_average).toFixed(1) : '';
         card.dataset.age = getAgeRating(movie);
 
         const poster = document.createElement('img');
@@ -819,8 +821,8 @@ function renderMovieHeader(card){
         card.dataset.year,
         card.dataset.runtime,
         card.dataset.genres,
-        card.dataset.quality,
-        card.dataset.age
+        card.dataset.age,
+        card.dataset.rating ? 'TMDB ★ ' + card.dataset.rating : ''
     ].filter(Boolean).join(' | ');
     appendYoutubeSourceIcon();
 
