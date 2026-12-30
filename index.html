@@ -585,22 +585,15 @@ function abrirSmartTube(url){
       return;
     }
 
-    // Primero se utiliza el puente nativo de SharkTV si está disponible.
-    if(window.SharkAndroid&&typeof window.SharkAndroid.openYoutube==='function'){
-      try{
-        window.SharkAndroid.openYoutube(u.href);
-        return;
-      }catch(err){
-        console.error('El puente nativo no pudo abrir YouTube; se probará el enlace Android.',err);
-      }
-    }
-
-    // En Android, el intent implícito permite que el sistema elija YouTube,
-    // SmartTube u otra aplicación compatible que esté instalada.
+    // En Android, lanzar un intent implícito desde el gesto del botón.
+    // El sistema puede abrir YouTube, SmartTube o mostrar el selector
+    // según las aplicaciones instaladas y sus asociaciones de enlaces.
     if(/Android/i.test(navigator.userAgent)){
+      const fallback=encodeURIComponent(u.href);
       const intent='intent://'+u.host+u.pathname+u.search+
         '#Intent;scheme=https;action=android.intent.action.VIEW;'+
-        'category=android.intent.category.BROWSABLE;end';
+        'category=android.intent.category.BROWSABLE;'+
+        'S.browser_fallback_url='+fallback+';end';
       window.location.href=intent;
       return;
     }
