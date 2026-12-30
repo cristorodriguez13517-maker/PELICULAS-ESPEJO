@@ -659,10 +659,10 @@ function mostrarOpcionesTorrent(movie,title,youtubeUrl){
    else alert('No se ha podido iniciar AllDebrid. Recarga SharkTV.');
   },'alt');
  });
- if(sources.length)addButton('AceStream',()=>{
-  const magnet=sources[0].magnet;
+ const acestreamUrl = String(movie.acestream_url || movie.acestream || '').trim();
+ if(acestreamUrl)addButton('AceStream',()=>{
   closePlaybackMenu();
-  window.location.href=magnet;
+  window.location.href=acestreamUrl;
  },'alt');
  addButton('Volver',closePlaybackMenu,'close');
  overlay.appendChild(box);
@@ -688,7 +688,7 @@ function renderMovies() {
 
     // Mostrar tanto las películas de YouTube como las añadidas mediante magnet.
     const validMovies = movies.filter(movie =>
-        movie && (getYoutubeUrl(movie) || obtenerFuentesMagnet(movie).length > 0)
+        movie && (getYoutubeUrl(movie) || obtenerFuentesMagnet(movie).length > 0 || movie.acestream_url || movie.acestream)
     );
 
     if (!validMovies.length) {
