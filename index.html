@@ -583,27 +583,13 @@ function abrirSmartTube(url){
       return;
     }
 
-    // Si SHARKTV ofrece un puente nativo, usarlo primero.
+    // Si SHARKTV ofrece el puente nativo, dejar que Android abra la app.
     if(window.SharkAndroid&&typeof window.SharkAndroid.openYoutube==='function'){
-      try{window.SharkAndroid.openYoutube(u.href);}catch(err){console.error('No se pudo abrir la aplicación de vídeo',err);alert('No se pudo abrir la aplicación de vídeo.');}
+      try{window.SharkAndroid.openYoutube(u.href);}catch(err){console.error('No se pudo abrir YouTube',err);alert('No se pudo abrir la aplicación de vídeo.');}
       return;
     }
 
-    // En Android, usar un intent HTTPS sin paquete forzado:
-    // así Android puede abrir YouTube o SmartTube según las apps instaladas
-    // y la aplicación predeterminada del dispositivo.
-    if(/Android/i.test(navigator.userAgent)){
-      const path=u.host+u.pathname+u.search+u.hash;
-      const fallback=encodeURIComponent(u.href);
-      const intent='intent://'+path+
-        '#Intent;scheme=https;action=android.intent.action.VIEW;'+
-        'category=android.intent.category.BROWSABLE;'+
-        'S.browser_fallback_url='+fallback+';end';
-      window.location.href=intent;
-      return;
-    }
-
-    // En otros dispositivos, abrir el enlace web de YouTube.
+    // En SHARKTV el puente Android abre la aplicación; fuera de la APK se ofrece el enlace web.
     window.open(u.href,'_blank','noopener');
 }
 
