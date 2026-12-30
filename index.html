@@ -832,7 +832,7 @@ function renderMovieHeader(card){
         const rating = document.createElement('span');
         rating.className = 'tmdb-rating';
         rating.textContent = (metaElement.textContent ? ' | ' : '') +
-            'TMDB ★ ' + card.dataset.rating.replace('.', ',');
+            '★ ' + card.dataset.rating.replace('.', ',');
         metaElement.appendChild(rating);
     }
     appendYoutubeSourceIcon();
