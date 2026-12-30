@@ -632,14 +632,16 @@ function mostrarOpcionesTorrent(movie,title,youtubeUrl){
   button.addEventListener('click',action);box.appendChild(button);buttons.push(button);
  }
  const youtubeUrls = getYoutubeUrls(movie);
- youtubeUrls.forEach((url,index)=>{
-  const label = youtubeUrls.length > 1 ? 'YouTube ' + (index + 1) : 'YouTube';
-  // KIDS abre YouTube llamando directamente a abrirSmartTube().
-  // Repetimos exactamente ese comportamiento desde la opción del menú.
+ // La primera opción utiliza la misma URL principal que recibe el catálogo
+ // al crear la tarjeta, igual que KIDS: abrirSmartTube(youtubeSource).
+ const primaryYoutubeUrl = youtubeUrl || youtubeUrls[0] || '';
+ const menuYoutubeUrls = primaryYoutubeUrl
+  ? [primaryYoutubeUrl, ...youtubeUrls.filter(url => url !== primaryYoutubeUrl)]
+  : youtubeUrls;
+ menuYoutubeUrls.forEach((url,index)=>{
+  const label = menuYoutubeUrls.length > 1 ? 'YouTube ' + (index + 1) : 'YouTube';
   addButton(label,()=>{
-   // Ejecutar primero la apertura dentro del gesto real del mando.
-   // Después cerrar el menú para no interrumpir la petición nativa.
-   abrirSmartTube(url);
+   abrirSmartTube(index === 0 ? primaryYoutubeUrl : url);
    closePlaybackMenu();
   },'youtube-choice');
  });
