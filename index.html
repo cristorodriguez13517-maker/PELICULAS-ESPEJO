@@ -75,6 +75,8 @@ body {
     max-width: 480px;
 }
 
+.tmdb-rating { color: #e50914; font-weight: 800; white-space: nowrap; }
+
 .overview {
     font-size: 12px;
     line-height: 1.45;
@@ -710,6 +712,7 @@ function renderMovies() {
         });
 
         card.dataset.title = getTitle(movie);
+        card.dataset.tmdbId = movie.tmdb_id || '';
         card.dataset.logo = movie.logo_manual || movie.logo ||
             movie.movie_logo || '';
         card.dataset.banner = movie.backdrop_manual || movie.backdrop || '';
@@ -817,17 +820,63 @@ function renderMovieHeader(card){
         titleElement.textContent = movieTitle;
     }
 
+    metaElement.replaceChildren();
     metaElement.textContent = [
         card.dataset.year,
         card.dataset.runtime,
         card.dataset.genres,
-        card.dataset.age,
-        card.dataset.rating ? 'TMDB ★ ' + card.dataset.rating : ''
+        card.dataset.age
     ].filter(Boolean).join(' | ');
+
+    if (card.dataset.rating) {
+        const rating = document.createElement('span');
+        rating.className = 'tmdb-rating';
+        rating.textContent = (metaElement.textContent ? ' | ' : '') +
+            'TMDB ★ ' + card.dataset.rating.replace('.', ',');
+        metaElement.appendChild(rating);
+    }
     appendYoutubeSourceIcon();
 
     overviewElement.textContent = card.dataset.overview || '';
     info.classList.add('visible');
+    if (!card.dataset.rating) cargarValoracionTMDB(card);
+}
+
+async function cargarValoracionTMDB(card) {
+    const tmdbId = String(card.dataset.tmdbId || '').trim();
+    if (!tmdbId || card.dataset.rating || card.dataset.ratingLoading === '1') return;
+    let apiKey = '';
+    try { apiKey = localStorage.getItem('sharktv_tmdb_api_key') || ''; } catch (_) {}
+    if (!apiKey) return;
+
+    const cacheKey = 'sharktv_tmdb_ratings';
+    let cache = {};
+    try { cache = JSON.parse(localStorage.getItem(cacheKey) || '{}') || {}; } catch (_) {}
+    const cached = Number(cache[tmdbId]);
+    if (Number.isFinite(cached) && cached > 0) {
+        card.dataset.rating = cached.toFixed(1);
+        if (selectedMovie === card) renderMovieHeader(card);
+        return;
+    }
+
+    card.dataset.ratingLoading = '1';
+    try {
+        const response = await fetch('https://api.themoviedb.org/3/movie/' +
+            encodeURIComponent(tmdbId) + '?language=es-ES&api_key=' + encodeURIComponent(apiKey));
+        if (!response.ok) throw new Error('TMDB HTTP ' + response.status);
+        const data = await response.json();
+        const value = Number(data.vote_average);
+        if (Number.isFinite(value) && value > 0) {
+            card.dataset.rating = value.toFixed(1);
+            cache[tmdbId] = value;
+            try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch (_) {}
+            if (selectedMovie === card) renderMovieHeader(card);
+        }
+    } catch (error) {
+        console.warn('No se pudo consultar la valoración TMDB:', error);
+    } finally {
+        card.dataset.ratingLoading = '0';
+    }
 }
 
 /* NAVEGACIÓN CON MANDO */
