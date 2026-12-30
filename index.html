@@ -648,13 +648,8 @@ function mostrarOpcionesTorrent(movie,title,youtubeUrl){
   button.style.textAlign='center';
   button.style.textDecoration='none';
   button.style.cursor='pointer';
-  button.addEventListener('click',event=>{
-   if(window.SharkAndroid&&typeof window.SharkAndroid.openYoutube==='function'){
-    event.preventDefault();
-    try{window.SharkAndroid.openYoutube(url);}catch(err){console.error('No se pudo abrir YouTube',err);}
-   }
-   closePlaybackMenu();
-  });
+  // Igual que KIDS: dejar que el enlace real con target=_blank
+  // sea gestionado por el WebView/Android para abrir YouTube o SmartTube.
   box.appendChild(button);
   buttons.push(button);
  });
