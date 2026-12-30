@@ -829,10 +829,10 @@ function renderMovieHeader(card){
     ].filter(Boolean).join(' | ');
 
     if (card.dataset.rating) {
+        if (metaElement.textContent) metaElement.append(' | ');
         const rating = document.createElement('span');
         rating.className = 'tmdb-rating';
-        rating.textContent = (metaElement.textContent ? ' | ' : '') +
-            '★ ' + card.dataset.rating.replace('.', ',');
+        rating.textContent = '★ ' + card.dataset.rating.replace('.', ',');
         metaElement.appendChild(rating);
     }
     appendYoutubeSourceIcon();
