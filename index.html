@@ -488,16 +488,23 @@ function getTitle(movie) {
         'Película';
 }
 
-function getYoutubeUrl(movie) {
-    if (movie.youtube_url_manual) return movie.youtube_url_manual;
-    if (movie.youtube_url) return movie.youtube_url;
-
-    if (movie.youtube_id) {
-        return 'https://www.youtube.com/watch?v=' +
-            encodeURIComponent(movie.youtube_id);
+function getYoutubeUrls(movie) {
+    const urls = [];
+    const add = value => {
+        const url = String(value || '').trim();
+        if ((/^https:\/\/(www\.)?youtube\.com\/watch\?v=/i.test(url)
+            || /^https:\/\/youtu\.be\//i.test(url)) && !urls.includes(url)) urls.push(url);
+    };
+    add(movie.youtube_url_manual);
+    add(movie.youtube_url);
+    if (movie.youtube_id) add('https://www.youtube.com/watch?v=' + encodeURIComponent(movie.youtube_id));
+    if (Array.isArray(movie.youtube_sources)) {
+        movie.youtube_sources.forEach(source => { if (source && typeof source === 'object') add(source.url); });
     }
-
-    return '';
+    return urls;
+}
+function getYoutubeUrl(movie) {
+    return getYoutubeUrls(movie)[0] || '';
 }
 
 function getYear(movie) {
@@ -636,7 +643,11 @@ function mostrarOpcionesTorrent(movie,title,youtubeUrl){
   if(kind)button.className=kind;
   button.addEventListener('click',action);box.appendChild(button);buttons.push(button);
  }
- if(youtubeUrl)addButton('YouTube',()=>{closePlaybackMenu();abrirSmartTube(youtubeUrl);});
+ const youtubeUrls = getYoutubeUrls(movie);
+ youtubeUrls.forEach((url,index)=>{
+  const label = youtubeUrls.length > 1 ? 'YouTube ' + (index + 1) : 'YouTube';
+  addButton(label,()=>{closePlaybackMenu();abrirSmartTube(url);});
+ });
  const sources=obtenerFuentesMagnet(movie);
  const qualityOrder=['4K','Full HD (1080p)','HD (720p)','SD'];
  const labels={'4K':'4K','Full HD (1080p)':'FHD','HD (720p)':'HD','SD':'SD'};
