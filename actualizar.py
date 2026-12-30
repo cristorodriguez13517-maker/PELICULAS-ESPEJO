@@ -65,10 +65,8 @@ def load_previous_catalog():
             "No se modificará el catálogo."
         )
 
-    return [
-        item for item in data
-        if isinstance(item, dict) and item.get("youtube_id")
-    ]
+    # Conservar también las fichas creadas manualmente sin youtube_id.
+    return [item for item in data if isinstance(item, dict)]
 
 
 # ============================================================
@@ -651,59 +649,82 @@ def main():
     old_by_id = {
         item["youtube_id"]: item
         for item in previous
+        if item.get("youtube_id")
     }
+
+    # Partir del catálogo anterior para no eliminar fichas manuales o ausentes
+    # de la lista actual de YouTube.
+    catalog = [dict(item) for item in previous]
+    index_by_youtube_id = {
+        item.get("youtube_id"): index
+        for index, item in enumerate(catalog)
+        if item.get("youtube_id")
+    }
+
+    def add_youtube_source(target, video):
+        video_id = str(video.get("youtube_id") or "").strip()
+        if not video_id:
+            return
+        sources = target.get("youtube_sources")
+        if not isinstance(sources, list):
+            sources = []
+        # Migrar la URL anterior al array de fuentes sin perderla.
+        old_id = str(target.get("youtube_id") or "").strip()
+        old_url = str(
+            target.get("youtube_url_manual")
+            or target.get("youtube_url")
+            or (f"https://www.youtube.com/watch?v={old_id}" if old_id else "")
+        ).strip()
+        if old_url and not any(
+            isinstance(item, dict) and item.get("url") == old_url
+            for item in sources
+        ):
+            sources.insert(0, {
+                "youtube_id": old_id,
+                "title": target.get("youtube_title") or target.get("title") or "",
+                "url": old_url,
+            })
+        new_url = f"https://www.youtube.com/watch?v={video_id}"
+        if not any(
+            isinstance(item, dict) and (
+                item.get("youtube_id") == video_id or item.get("url") == new_url
+            )
+            for item in sources
+        ):
+            sources.append({
+                "youtube_id": video_id,
+                "title": video.get("youtube_title") or "",
+                "url": new_url,
+            })
+        target["youtube_sources"] = sources
 
     # Si falla YouTube, no se modifica el JSON.
     youtube_videos = get_youtube_videos()
-
-    # Una respuesta vacía puede deberse a un fallo o a una consulta incompleta.
-    # No borrar un catálogo completo hasta confirmar una lista válida con contenido.
     if not youtube_videos and previous:
         raise SystemExit(
             "YouTube ha devuelto una lista vacía. "
             "No se modificará el catálogo para evitar un borrado accidental."
         )
 
-    print(
-        f"Vídeos encontrados en YouTube: "
-        f"{len(youtube_videos)}"
-    )
-
-    catalog = []
+    print(f"Vídeos encontrados en YouTube: {len(youtube_videos)}")
 
     for video in youtube_videos:
         video_id = video["youtube_id"]
         old_entry = old_by_id.get(video_id)
 
-        # Los registros correctos no vuelven a consultar TMDB.
-        # Los no encontrados se reintentan cada 12 horas,
-        # salvo que cambie el título o la versión del buscador.
-
         if old_entry:
             old_status = old_entry.get("match_status", "")
             old_title = old_entry.get("youtube_title", "")
-
-            title_changed = (
-                old_title != video.get("youtube_title", "")
-            )
-
+            title_changed = old_title != video.get("youtube_title", "")
             retry_at = old_entry.get("next_retry_at", "")
             now = datetime.now(timezone.utc)
             retry_due = True
-
             if retry_at:
                 try:
-                    retry_due = now >= datetime.fromisoformat(
-                        retry_at.replace("Z", "+00:00")
-                    )
+                    retry_due = now >= datetime.fromisoformat(retry_at.replace("Z", "+00:00"))
                 except ValueError:
                     retry_due = True
-
-            matcher_changed = (
-                old_entry.get("matcher_version", 0)
-                != MATCHER_VERSION
-            )
-
+            matcher_changed = old_entry.get("matcher_version", 0) != MATCHER_VERSION
             should_skip = (
                 (old_status == "encontrada" and old_entry.get("logo_selection_version") == 3)
                 or (
@@ -713,112 +734,84 @@ def main():
                     and not matcher_changed
                 )
             )
-
             if should_skip:
                 merged = dict(old_entry)
                 merged.update(video)
-
-                # Conservar la URL personalizada si existe.
+                merged["youtube_id"] = old_entry.get("youtube_id") or video_id
                 merged["youtube_url"] = (
                     old_entry.get("youtube_url_manual")
                     or old_entry.get("youtube_url")
-                    or (
-                        "https://www.youtube.com/watch?v="
-                        f"{video_id}"
-                    )
+                    or f"https://www.youtube.com/watch?v={video_id}"
                 )
-
-                catalog.append(merged)
+                add_youtube_source(merged, video)
+                catalog[index_by_youtube_id[video_id]] = merged
                 continue
 
         print(f"Procesando: {video['youtube_title']}")
-
         entry = process_video(video)
         entry["logo_selection_version"] = 3
 
         if entry.get("match_status") == "no_encontrada":
             now = datetime.now(timezone.utc)
-
-            entry["last_tmdb_attempt"] = (
-                now.isoformat(timespec="seconds")
-            )
-
+            entry["last_tmdb_attempt"] = now.isoformat(timespec="seconds")
             entry["next_retry_at"] = (
-                now + timedelta(
-                    hours=RETRY_NOT_FOUND_HOURS
-                )
+                now + timedelta(hours=RETRY_NOT_FOUND_HOURS)
             ).isoformat(timespec="seconds")
-
         elif entry.get("match_status") == "encontrada":
             entry.pop("next_retry_at", None)
-
             entry["last_tmdb_attempt"] = (
-                datetime.now(timezone.utc)
-                .isoformat(timespec="seconds")
+                datetime.now(timezone.utc).isoformat(timespec="seconds")
             )
 
         if old_entry:
-            # =================================================
-            # CORRECCIÓN: CONSERVAR IMÁGENES PERSONALIZADAS
-            # =================================================
-
             merged = dict(old_entry)
             merged.update(entry)
-
-            # Mantener los campos manuales anteriores.
             for field in (
-                "title_manual",
-                "poster_manual",
-                "logo_manual",
-                "backdrop_manual",
-                "quality_manual",
-                "age_rating_manual",
+                "title_manual", "poster_manual", "logo_manual",
+                "backdrop_manual", "quality_manual", "age_rating_manual",
                 "youtube_url_manual",
             ):
                 if old_entry.get(field):
                     merged[field] = old_entry[field]
-
-            # Conservar una imagen anterior solo si TMDB no ha devuelto
-            # una nueva. Nunca sobrescribir una carátula recién obtenida.
-            for field in ("poster", "backdrop"):
-                if not merged.get(field) and old_entry.get(field):
-                    merged[field] = old_entry[field]
-
-            merged["logo_selection_version"] = 3
-
-            # Las imágenes manuales tienen prioridad absoluta.
-            for field in ("poster", "logo", "backdrop"):
+            for field in ("poster", "backdrop", "logo"):
                 manual_field = f"{field}_manual"
-                manual_image = old_entry.get(manual_field)
-
-                if manual_image:
-                    merged[field] = manual_image
-
-            # Aplicar el título manual si está configurado.
+                if old_entry.get(manual_field):
+                    merged[field] = old_entry[manual_field]
+                elif not merged.get(field) and old_entry.get(field):
+                    merged[field] = old_entry[field]
             if merged.get("title_manual"):
                 merged["title"] = merged["title_manual"]
-
-            # Aplicar la calidad manual si está configurada.
             if merged.get("quality_manual"):
                 merged["quality"] = merged["quality_manual"]
-
-            # Aplicar la clasificación manual si está configurada.
             if merged.get("age_rating_manual"):
-                merged["age_rating"] = format_age_rating(
-                    merged["age_rating_manual"]
-                )
-
-            # Conservar la URL personalizada.
+                merged["age_rating"] = format_age_rating(merged["age_rating_manual"])
+            merged["youtube_id"] = old_entry.get("youtube_id") or video_id
             merged["youtube_url"] = (
-                merged.get("youtube_url_manual")
+                old_entry.get("youtube_url_manual")
                 or old_entry.get("youtube_url")
                 or entry["youtube_url"]
             )
+            add_youtube_source(merged, video)
+            catalog[index_by_youtube_id[video_id]] = merged
+            continue
 
-            catalog.append(merged)
-
+        # Una nueva URL que TMDB identifica como la misma película se agrega
+        # a la carátula existente, no crea una ficha duplicada.
+        matched_index = None
+        tmdb_id = entry.get("tmdb_id")
+        if tmdb_id:
+            for index, existing in enumerate(catalog):
+                if str(existing.get("tmdb_id") or "") == str(tmdb_id):
+                    matched_index = index
+                    break
+        if matched_index is not None:
+            existing = dict(catalog[matched_index])
+            add_youtube_source(existing, video)
+            catalog[matched_index] = existing
+            print(f"URL de YouTube añadida a ficha existente: {existing.get('title') or tmdb_id}")
         else:
-            # Para vídeos nuevos, utilizar los datos obtenidos.
+            add_youtube_source(entry, video)
+            index_by_youtube_id[video_id] = len(catalog)
             catalog.append(entry)
 
         time.sleep(0.2)
