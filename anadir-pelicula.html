@@ -63,7 +63,7 @@ function normalizeAceStream(value){
 function normalizeQuality(value){const q=String(value||'').toUpperCase();if(/ACESTREAM|ACE STREAM/.test(q))return 'AceStream';if(/4K|2160|UHD/.test(q))return '4K';if(/FHD|FULL HD|1080/.test(q))return 'Full HD (1080p)';if(/^HD$|HD \(720P\)|720/.test(q))return 'HD';if(/SD|480/.test(q))return 'SD';return 'Full HD (1080p)'}
 function collectMagnets(){return [...document.querySelectorAll('#magnetRows .magnet-row')].map(row=>{const input=row.querySelector('.magnet-input');const quality=row.querySelector('.quality-input');return {calidad:normalizeQuality(quality&&quality.value),magnet:input&&typeof input.value==='string'?input.value.trim():''}}).filter(x=>x.magnet)}
 function splitSources(sources){return {regular:sources.filter(x=>normalizeQuality(x.calidad)!=='AceStream'),ace:sources.filter(x=>normalizeQuality(x.calidad)==='AceStream')}}
-function setAceSource(entry,sources){const ace=splitSources(sources).ace;if(ace.length)entry.acestream_url=ace[ace.length-1].magnet;}
+function setAceSource(entry,sources){const stored=Array.isArray(entry.fuentes)?entry.fuentes:[];const oldAce=stored.filter(x=>normalizeQuality(x.calidad)==='AceStream');entry.fuentes=stored.filter(x=>normalizeQuality(x.calidad)!=='AceStream');const selected=splitSources(sources).ace;if(selected.length)entry.acestream_url=selected[selected.length-1].magnet;else if(oldAce.length)entry.acestream_url=oldAce[oldAce.length-1].magnet;}
 let lookupTimer=null;
 async function loadExistingMovieByTmdb(){
  const id=$('tmdb').value.trim();
@@ -130,8 +130,7 @@ $('previewBtn').addEventListener('click',async()=>{
     }
     if(!Array.isArray(entry.fuentes))entry.fuentes=[];
     if(!entry.fuentes.length&&validMagnet(entry.magnet))entry.fuentes.push({calidad:normalizeQuality(entry.quality),magnet:entry.magnet});
-    for(const source of magnets){
-     if(!validMagnet(source.magnet))throw new Error('Una de las direcciones magnet no es válida.');
+    for(const source of regularMagnets){
      if(!entry.fuentes.some(x=>String(x&&x.magnet||'').trim()===source.magnet))entry.fuentes.push(source);
     }
     if(youtube)entry.youtube_url_manual=youtube;
