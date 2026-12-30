@@ -208,7 +208,7 @@ $('previewBtn').addEventListener('click',async()=>{
    vote_average:Number(movie.vote_average)||0,
    genres:(movie.genres||[]).map(g=>g.name),
    quality:magnets.length?magnets[0].calidad:'',
-   source_type:magnets.length?'torrent':'youtube'
+   source_type:magnets.length?'torrent':(youtube?'youtube':'acestream')
   };
   if(magnets.length){entry.magnet=magnets[0].magnet;entry.quality=magnets[0].calidad;entry.fuentes=magnets;}
   if(youtube)entry.youtube_url_manual=youtube;
