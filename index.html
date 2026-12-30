@@ -634,14 +634,23 @@ function mostrarOpcionesTorrent(movie,title,youtubeUrl){
  const youtubeUrls = getYoutubeUrls(movie);
  youtubeUrls.forEach((url,index)=>{
   const label = youtubeUrls.length > 1 ? 'YouTube ' + (index + 1) : 'YouTube';
-  // KIDS abre YouTube llamando directamente a abrirSmartTube().
-  // Repetimos exactamente ese comportamiento desde la opción del menú.
-  addButton(label,()=>{
-   // Ejecutar primero la apertura dentro del gesto real del mando.
-   // Después cerrar el menú para no interrumpir la petición nativa.
+
+  // Mismo elemento y comportamiento de enlace que utiliza KIDS.
+  // El clic conserva la URL real en href y pasa por abrirSmartTube().
+  const link=document.createElement('a');
+  link.className='youtube-choice';
+  link.textContent=label;
+  link.href=url;
+  link.target='_blank';
+  link.rel='noopener noreferrer';
+  link.tabIndex=0;
+  link.addEventListener('click',event=>{
+   event.preventDefault();
    abrirSmartTube(url);
    closePlaybackMenu();
-  },'youtube-choice');
+  });
+  box.appendChild(link);
+  buttons.push(link);
  });
  const sources=obtenerFuentesMagnet(movie);
  const qualityOrder=['4K','Full HD (1080p)','HD (720p)','SD'];
