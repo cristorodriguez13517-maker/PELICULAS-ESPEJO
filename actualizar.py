@@ -651,7 +651,7 @@ def main():
         primary_id = str(item.get("youtube_id") or "").strip()
         if primary_id:
             old_by_id[primary_id] = item
-        for source in item.get("youtube_sources", []):
+        for source in (item.get("youtube_sources") or []):
             if isinstance(source, dict) and source.get("youtube_id"):
                 old_by_id[str(source["youtube_id"]).strip()] = item
 
@@ -663,7 +663,7 @@ def main():
         primary_id = str(item.get("youtube_id") or "").strip()
         if primary_id:
             index_by_youtube_id[primary_id] = index
-        for source in item.get("youtube_sources", []):
+        for source in (item.get("youtube_sources") or []):
             if isinstance(source, dict) and source.get("youtube_id"):
                 index_by_youtube_id[str(source["youtube_id"]).strip()] = index
 
