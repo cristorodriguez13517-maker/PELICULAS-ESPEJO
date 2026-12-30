@@ -372,7 +372,7 @@ body {
 .torrent-choice button{display:block;width:100%;margin:10px 0;padding:14px;border:0;border-radius:9px;font-size:16px;font-weight:bold;background:#287be8;color:white}
 .torrent-choice button.alt{background:#198754}.torrent-choice button.close{background:#414958}
 .torrent-choice .youtube-choice{display:block;width:100%;margin:10px 0;padding:14px;border:0;border-radius:9px;font-size:16px;font-weight:bold;background:#287be8;color:white;outline:3px solid transparent;outline-offset:3px;}
-.torrent-choice .youtube-choice:focus,.torrent-choice .youtube-choice:focus-visible,.torrent-choice .youtube-choice.tv-focused{outline:3px solid #fff!important;box-shadow:0 0 0 5px rgba(229,9,20,.85)!important;transform:scale(1.025);}
+.torrent-choice .youtube-choice:focus,.torrent-choice .youtube-choice:focus-visible,.torrent-choice .youtube-choice.tv-focused{background:#e50914!important;color:#fff!important;outline:3px solid #fff!important;box-shadow:0 0 0 5px rgba(229,9,20,.85)!important;transform:scale(1.025);}
 
 /* Navegación con teclado y mando en el selector de reproducción */
 .torrent-choice button{cursor:pointer;outline:3px solid transparent;outline-offset:3px;}
@@ -634,24 +634,12 @@ function mostrarOpcionesTorrent(movie,title,youtubeUrl){
  const youtubeUrls = getYoutubeUrls(movie);
  youtubeUrls.forEach((url,index)=>{
   const label = youtubeUrls.length > 1 ? 'YouTube ' + (index + 1) : 'YouTube';
-  // Usar un enlace real, igual que el catálogo KIDS, para que la app
-  // pueda interceptar la navegación y abrir YouTube/SmartTube.
-  const button=document.createElement('a');
-  button.textContent=label;
-  button.href=url;
-  button.target='_blank';
-  button.rel='noopener noreferrer';
-  button.className='youtube-choice';
-  button.style.display='block';
-  button.style.width='100%';
-  button.style.boxSizing='border-box';
-  button.style.textAlign='center';
-  button.style.textDecoration='none';
-  button.style.cursor='pointer';
-  // Igual que KIDS: dejar que el enlace real con target=_blank
-  // sea gestionado por el WebView/Android para abrir YouTube o SmartTube.
-  box.appendChild(button);
-  buttons.push(button);
+  // KIDS abre YouTube llamando directamente a abrirSmartTube().
+  // Repetimos exactamente ese comportamiento desde la opción del menú.
+  addButton(label,()=>{
+   closePlaybackMenu();
+   abrirSmartTube(url);
+  },'youtube-choice');
  });
  const sources=obtenerFuentesMagnet(movie);
  const qualityOrder=['4K','Full HD (1080p)','HD (720p)','SD'];
