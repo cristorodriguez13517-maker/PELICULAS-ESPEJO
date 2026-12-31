@@ -35,7 +35,7 @@ small,.muted{color:#9eabc0}.status{padding:12px;border-radius:8px;background:#0d
 <input id="youtube" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=... o https://youtu.be/...">
 <small>Se mostrará como opción YouTube. Si la película ya existe, se añadirá o actualizará esta dirección sin borrar la otra.</small>
 <label>Versiones y magnets</label><div id="magnetRows"><div class="magnet-row" style="display:grid;grid-template-columns:minmax(0,1fr) 170px auto;gap:8px;margin:8px 0;align-items:start"><textarea class="magnet-input" placeholder="magnet:?xt=urn:btih:..." style="min-height:76px"></textarea><select class="quality-input"><option value="4K">4K</option><option value="Full HD (1080p)" selected>FHD</option><option value="HD">HD</option><option value="SD">SD</option><option value="AceStream">AceStream</option></select><button type="button" class="secondary remove-magnet" style="margin:0">Quitar</button></div></div><button type="button" id="addMagnet" class="secondary">＋ Añadir otro magnet</button><small>Añade las versiones disponibles mediante magnet: 4K, FHD, HD o SD. Deja vacías las filas que no utilices.</small>
-<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px"><button id="previewBtn">Consultar TMDB y preparar ficha</button><button id="downloadBtn">Guardar directamente en GitHub</button><button type="button" id="refreshRatingsBtn" class="secondary">Restaurar valoraciones TMDB del catálogo</button></div>
+<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px"><button id="previewBtn">Consultar TMDB y preparar ficha</button><button id="downloadBtn">Guardar directamente en GitHub</button></div>
 <div id="status" class="status" hidden></div>
 <div id="preview" class="preview" hidden></div>
 </div>
@@ -262,50 +262,6 @@ $('downloadBtn').addEventListener('click',async()=>{
  finally{$('downloadBtn').disabled=false;}
 });
 
-$('refreshRatingsBtn').addEventListener('click',async()=>{
- const key=($('key').value||'').trim();
- const token=($('githubToken').value||'').trim();
- if(!key){say('Introduce la clave API de TMDB. Se guarda en este navegador para futuras consultas.');$('key').focus();return;}
- if(!token){say('Introduce tu token de GitHub con permiso Contents: Read and write en PELICULAS-ESPEJO.');$('githubToken').focus();return;}
- try{localStorage.setItem(TMDB_KEY_STORAGE,key);localStorage.setItem(GITHUB_TOKEN_STORAGE,token)}catch(e){}
- const button=$('refreshRatingsBtn');button.disabled=true;$('previewBtn').disabled=true;$('downloadBtn').disabled=true;
- try{
-  say('Descargando el catálogo actual…');
-  const response=await fetch(CATALOG_URL,{cache:'no-store'});
-  if(!response.ok)throw new Error('No se pudo leer el catálogo (HTTP '+response.status+').');
-  const catalog=await response.json();
-  if(!Array.isArray(catalog))throw new Error('El catálogo no tiene el formato esperado.');
-  const targets=catalog.map((entry,index)=>({entry,index})).filter(x=>/^\\d+$/.test(String(x.entry.tmdb_id||'')));
-  let updated=0,failed=0,done=0;
-  for(let i=0;i<targets.length;i+=3){
-   const batch=targets.slice(i,i+3);
-   await Promise.all(batch.map(async item=>{
-    try{
-     const r=await fetch('https://api.themoviedb.org/3/movie/'+encodeURIComponent(item.entry.tmdb_id)+'?api_key='+encodeURIComponent(key)+'&language=es-ES');
-     if(!r.ok)throw new Error('TMDB HTTP '+r.status);
-     const data=await r.json();
-     const rating=Number(data.vote_average);
-     if(Number.isFinite(rating)&&rating>0){item.entry.vote_average=rating;updated++;}
-     else failed++;
-    }catch(e){failed++;}
-    done++;
-   }));
-   say('Consultando valoraciones TMDB: '+done+' de '+targets.length+' películas. Encontradas: '+updated+'.');
-   if(i+3<targets.length)await new Promise(resolve=>setTimeout(resolve,250));
-  }
-  if(!updated)throw new Error('TMDB no devolvió ninguna valoración. Comprueba que la clave API sea válida.');
-  say('Guardando '+updated+' valoraciones en GitHub…');
-  const headers={'Accept':'application/vnd.github+json','Authorization':'Bearer '+token,'X-GitHub-Api-Version':'2022-11-28'};
-  const api='https://api.github.com/repos/'+GITHUB_REPO+'/contents/'+GITHUB_FILE;
-  const current=await fetch(api+'?ref=main',{headers,cache:'no-store'});
-  if(!current.ok)throw new Error('No se pudo leer la versión actual de GitHub (HTTP '+current.status+').');
-  const file=await current.json();
-  const saved=await fetch(api,{method:'PUT',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({message:'Restaurar valoraciones TMDB del catálogo',content:bytesToBase64(JSON.stringify(catalog,null,2)),sha:file.sha,branch:'main'})});
-  if(!saved.ok){const detail=await saved.json().catch(()=>({}));throw new Error(detail.message||('GitHub HTTP '+saved.status));}
-  const result=await saved.json();
-  say('Valoraciones TMDB restauradas y guardadas en PELICULAS-ESPEJO.\\nPelículas con puntuación actualizada: '+updated+'.\\nSin valoración disponible o consulta fallida: '+failed+'.\\nCommit: '+(result.commit&&result.commit.sha?result.commit.sha.slice(0,7):'guardado')+'.');
- }catch(e){say('No se pudieron restaurar las valoraciones: '+e.message);}
- finally{button.disabled=false;$('previewBtn').disabled=false;$('downloadBtn').disabled=false;}
-});
+
 </script>
 </body></html>
