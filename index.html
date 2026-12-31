@@ -852,10 +852,8 @@ function renderMovieHeader(card){
 async function cargarValoracionTMDB(card) {
     const tmdbId = String(card.dataset.tmdbId || '').trim();
     if (!tmdbId || card.dataset.rating || card.dataset.ratingLoading === '1') return;
-    let apiKey = '';
-    try { apiKey = localStorage.getItem('sharktv_tmdb_api_key') || ''; } catch (_) {}
-    if (!apiKey) return;
-
+    // Primero mostrar la valoración que ya esté guardada en este dispositivo.
+    // Así no hace falta volver a consultar TMDB para las películas ya vistas.
     const cacheKey = 'sharktv_tmdb_ratings';
     let cache = {};
     try { cache = JSON.parse(localStorage.getItem(cacheKey) || '{}') || {}; } catch (_) {}
@@ -865,6 +863,10 @@ async function cargarValoracionTMDB(card) {
         if (selectedMovie === card) renderMovieHeader(card);
         return;
     }
+
+    let apiKey = '';
+    try { apiKey = localStorage.getItem('sharktv_tmdb_api_key') || ''; } catch (_) {}
+    if (!apiKey) return;
 
     card.dataset.ratingLoading = '1';
     try {
