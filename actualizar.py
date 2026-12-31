@@ -829,6 +829,40 @@ def main():
             )
 
     # ============================================================
+    # ACTUALIZAR VALORACIONES TMDB EN TODAS LAS FICHAS
+    # Guardar vote_average en el JSON para que el banner pueda
+    # mostrar la estrella sin depender de consultas desde cada TV.
+    # Se conservan todos los demás campos de cada película.
+    # ============================================================
+
+    ratings_updated = 0
+    ratings_failed = 0
+    for ficha in catalog:
+        if not isinstance(ficha, dict):
+            continue
+        tmdb_id = ficha.get("tmdb_id")
+        if not tmdb_id:
+            continue
+        try:
+            details = api_get(
+                f"{TMDB_MOVIE_URL}/{tmdb_id}",
+                {"api_key": TMDB_KEY, "language": "es-ES"},
+            )
+            rating = details.get("vote_average")
+            if rating is not None and float(rating) > 0:
+                ficha["vote_average"] = float(rating)
+                ratings_updated += 1
+        except (requests.RequestException, TypeError, ValueError) as error:
+            ratings_failed += 1
+            print(f"No se pudo actualizar la valoración TMDB de {tmdb_id}: {error}")
+        time.sleep(0.25)
+
+    print(
+        f"Valoraciones TMDB actualizadas: {ratings_updated}; "
+        f"consultas fallidas/sin nota: {ratings_failed}"
+    )
+
+    # ============================================================
     # Revalidar los logos de TMDB en cada actualización del catálogo.
     # Se conserva únicamente un logo manual o una selección válida (color/blanco).
     for ficha in catalog:
