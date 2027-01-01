@@ -616,10 +616,20 @@ function mostrarOpcionesTorrent(movie,title,youtubeUrl){
  const overlay=document.createElement('div');overlay.id='torrentChoiceBackdrop';overlay.className='torrent-choice-backdrop';
  overlay.tabIndex=-1;overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Opciones de reproducción');
  const box=document.createElement('div');box.className='torrent-choice';
- function closePlaybackMenu(){
+ const playbackHistoryKey='sharktvPlaybackMenu';
+ function closePlaybackMenu(fromPopState=false){
+  if(!overlay.isConnected)return;
   overlay.remove();
+  window.removeEventListener('popstate',handlePlaybackBack);
   const card=selectedMovie;
   if(card&&card.isConnected)card.focus({preventScroll:true});
+  // Si se cierra con «Volver», retirar también la entrada creada para Atrás.
+  if(!fromPopState&&history.state&&history.state[playbackHistoryKey]){
+   history.back();
+  }
+ }
+ function handlePlaybackBack(){
+  if(overlay.isConnected)closePlaybackMenu(true);
  }
  const h=document.createElement('h2');h.textContent=title||'Reproducir película';
  const p=document.createElement('p');p.textContent='Elige la versión que quieres reproducir.';
@@ -669,10 +679,14 @@ function mostrarOpcionesTorrent(movie,title,youtubeUrl){
    e.preventDefault();buttons[(current+1+buttons.length)%buttons.length].focus();
   }else if(e.key==='ArrowUp'||e.key==='Up'||e.key==='ArrowLeft'){
    e.preventDefault();buttons[(current-1+buttons.length)%buttons.length].focus();
-  }else if(e.key==='Escape'||e.key==='Backspace'){
-   e.preventDefault();closePlaybackMenu();
+  }else if(e.key==='Escape'||e.key==='Backspace'||e.key==='BrowserBack'||e.key==='GoBack'||e.key==='Back'||e.keyCode===4){
+   e.preventDefault();e.stopPropagation();closePlaybackMenu();
   }
  });
+ // Crear una entrada de historial mientras el menú está abierto. Así Atrás
+ // cierra el menú primero, en lugar de abandonar SharkTV e ir al inicio.
+ history.pushState({...history.state,[playbackHistoryKey]:true},'',location.href);
+ window.addEventListener('popstate',handlePlaybackBack);
  document.body.appendChild(overlay);
  if(buttons.length)buttons[0].focus();else overlay.focus();
 }
