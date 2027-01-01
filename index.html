@@ -679,16 +679,8 @@ function mostrarOpcionesTorrent(movie,title,youtubeUrl){
  addButton('Volver',closePlaybackMenu,'close');
  overlay.appendChild(box);
  overlay.addEventListener('click',e=>{if(e.target===overlay)closePlaybackMenu();});
- overlay.addEventListener('keydown',e=>{
-  const current=buttons.indexOf(document.activeElement);
-  if(e.key==='ArrowDown'||e.key==='Down'||e.key==='ArrowRight'){
-   e.preventDefault();buttons[(current+1+buttons.length)%buttons.length].focus();
-  }else if(e.key==='ArrowUp'||e.key==='Up'||e.key==='ArrowLeft'){
-   e.preventDefault();buttons[(current-1+buttons.length)%buttons.length].focus();
-  }else if(e.key==='Escape'||e.key==='Backspace'||e.key==='BrowserBack'||e.key==='GoBack'||e.key==='Back'||e.keyCode===4){
-   e.preventDefault();e.stopPropagation();closePlaybackMenu();
-  }
- });
+ // La navegación del mando se gestiona en un único controlador global
+ // (sharktv-remote-navigation-fix), para evitar dobles movimientos y scroll.
  // Crear una entrada de historial mientras el menú está abierto. Así Atrás
  // cierra el menú primero, en lugar de abandonar SharkTV e ir al inicio.
  history.pushState({...history.state,[playbackHistoryKey]:true},'',location.href);
@@ -1727,7 +1719,7 @@ startSharkTV();
     const up=key==='ArrowUp'||key==='Up'||code===38||code===19;
     const right=key==='ArrowRight'||key==='Right'||code===39||code===22;
     const left=key==='ArrowLeft'||key==='Left'||code===37||code===21;
-    const back=key==='Escape'||key==='Backspace'||code===461;
+    const back=key==='Escape'||key==='Backspace'||key==='BrowserBack'||key==='GoBack'||key==='Back'||code===4||code===27||code===461;
     const ok=key==='Enter'||key===' '||code===13||code===23||code===66;
     if(down||up||right||left){
       e.preventDefault();e.stopImmediatePropagation();
