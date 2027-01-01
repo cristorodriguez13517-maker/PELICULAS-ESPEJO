@@ -970,6 +970,11 @@ function closeSearch() {
 }
 
 document.addEventListener('keydown', function(event) {
+    // Si hay un menú modal abierto, dejar que su controlador remoto gestione las flechas.
+    // Este manejador del catálogo se registra antes y, sin esta salida, las flechas
+    // podían mover el foco a la primera carátula y cambiar el banner de fondo.
+    if (document.getElementById('torrentChoiceBackdrop') || document.getElementById('sharkAdModal')) return;
+
     const key = event.key;
     const code = event.keyCode || event.which;
 
