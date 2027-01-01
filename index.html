@@ -616,13 +616,19 @@ function mostrarOpcionesTorrent(movie,title,youtubeUrl){
  const overlay=document.createElement('div');overlay.id='torrentChoiceBackdrop';overlay.className='torrent-choice-backdrop';
  overlay.tabIndex=-1;overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Opciones de reproducción');
  const box=document.createElement('div');box.className='torrent-choice';
+ // Guardar la carátula exacta desde la que se abrió el menú.
+ const playbackReturnCard=selectedMovie;
  const playbackHistoryKey='sharktvPlaybackMenu';
  function closePlaybackMenu(fromPopState=false){
   if(!overlay.isConnected)return;
   overlay.remove();
   window.removeEventListener('popstate',handlePlaybackBack);
-  const card=selectedMovie;
-  if(card&&card.isConnected)card.focus({preventScroll:true});
+  const card=playbackReturnCard;
+  if(card&&card.isConnected){
+   // Reponer la fila original antes de devolver el foco al mando.
+   if(typeof focusMovie==='function')focusMovie(card);
+   else card.focus({preventScroll:true});
+  }
   // Si se cierra con «Volver», retirar también la entrada creada para Atrás.
   if(!fromPopState&&history.state&&history.state[playbackHistoryKey]){
    history.back();
@@ -1743,7 +1749,16 @@ startSharkTV();
     }
     if(back){
       e.preventDefault();e.stopImmediatePropagation();
-      overlay.remove();
+      // En el menú de reproducción, usar el mismo cierre que «Volver».
+      // Eliminar el overlay directamente dejaba el foco en el body y
+      // la navegación posterior saltaba a la primera carátula.
+      if(overlay.id==='torrentChoiceBackdrop'){
+        const returnButton=overlay.querySelector('.torrent-choice button.close');
+        if(returnButton)returnButton.click();
+        else overlay.remove();
+      }else{
+        overlay.remove();
+      }
     }
   }
   document.addEventListener('keydown',handleRemoteKey,true);
