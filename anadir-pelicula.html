@@ -420,9 +420,10 @@ async function saveSeries(){
     imagen:tmdbImage(ep.still_path),sinopsis:ep.overview||"",
     duracion:Number(ep.runtime)||0,url:youtube,youtube_id:extractYoutubeId(youtube),
     youtube_title:youtube?(show.name+" S"+String(season).padStart(2,"0")+"E"+String(number).padStart(2,"0")+" - "+(ep.name||"")):"",
-    fuentes:sources,acestream_url:acestream
+    fuentes:sources,acestream_url:acestream,
+    magnet:sources.length?sources[0].magnet:"",
+    quality:sources.length?sources[0].calidad:""
    };
-   if(sources.length){entry.magnet=sources[0].magnet;entry.quality=sources[0].calidad;}
    if(!seasonMap[season])seasonMap[season]=[];
    seasonMap[season].push(entry);
   });
