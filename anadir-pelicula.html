@@ -128,7 +128,7 @@ $('previewBtn').addEventListener('click',async()=>{
  const workingCatalog=updatedCatalog;
  updatedCatalog=null;$('downloadBtn').disabled=true;$('preview').hidden=true;
  // Si la película ya existe, no es necesario consultar TMDB: actualizamos su ficha conservando sus metadatos.
- if(/^\\d+$/.test(id)){
+ if(/^\d+$/.test(id)){
   try{
    say('Buscando la película en el catálogo para añadir las direcciones…');
    const existingResponse=await fetch(CATALOG_URL,{cache:'no-store'});
@@ -172,7 +172,7 @@ $('previewBtn').addEventListener('click',async()=>{
  }
  let validYoutube=false;
  if(youtube){try{const u=new URL(youtube);validYoutube=['youtube.com','www.youtube.com','m.youtube.com','youtu.be','www.youtube-nocookie.com'].includes(u.hostname)}catch{}}
- if(!key||!/^\d+$/.test(id)||(!magnets.length&&!validYoutube)||(youtube&&!validYoutube)||magnets.some(x=>!validMagnet(x.magnet))){say('Revisa la clave TMDB, el código y todas las direcciones. Cada magnet debe ser válido. Añade al menos un magnet o una dirección YouTube.');return}
+ if(!key||!/^\d+$/.test(id)||(youtube&&!validYoutube)||magnets.some(x=>!validMagnet(x.magnet))){say('Revisa la clave TMDB, el código y las direcciones. Puedes consultar TMDB aunque todavía no hayas añadido YouTube ni magnets.');return}
  try{
   say('Consultando TMDB y leyendo el catálogo actual…');
   const [movieRes,imagesRes,catalogRes]=await Promise.all([
@@ -228,7 +228,7 @@ $('previewBtn').addEventListener('click',async()=>{
    vote_average:Number(movie.vote_average)||0,
    genres:(movie.genres||[]).map(g=>g.name),
    quality:regularMagnets.length?regularMagnets[0].calidad:'',
-   source_type:regularMagnets.length?'torrent':(acestreamMagnets.length?'acestream':'youtube')
+   source_type:regularMagnets.length?'torrent':(acestreamMagnets.length?'acestream':(youtube?'youtube':''))
   };
   if(regularMagnets.length){entry.magnet=regularMagnets[0].magnet;entry.quality=regularMagnets[0].calidad;entry.fuentes=regularMagnets;}
   if(acestreamMagnets.length)entry.acestream_url=acestreamMagnets[acestreamMagnets.length-1].magnet;
