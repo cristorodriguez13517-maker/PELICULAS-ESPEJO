@@ -53,6 +53,19 @@ small,.muted{color:#9eabc0}.status{padding:12px;border-radius:8px;background:#0d
 <div id="status" class="status" hidden></div>
 <div id="preview" class="preview" hidden></div>
 </div>
+<div class="card" id="seriesFields" hidden>
+<h2>Añadir o completar una serie</h2>
+<label for="seriesTmdb">ID TMDB de la serie</label><input id="seriesTmdb" inputmode="numeric" placeholder="ID de la serie en TMDB">
+<label for="seasonNumber">Temporada</label><input id="seasonNumber" type="number" min="1" value="1">
+<label for="episodeNumber">Número de episodio</label><input id="episodeNumber" type="number" min="1" value="1">
+<label for="episodeTitle">Título del episodio</label><input id="episodeTitle" placeholder="Se completará desde TMDB; puedes corregirlo">
+<label for="episodeYoutube">Enlace de YouTube del episodio (opcional)</label><input id="episodeYoutube" type="url" placeholder="https://www.youtube.com/watch?v=...">
+<label for="episodeOverview">Sinopsis del episodio (opcional)</label><textarea id="episodeOverview"></textarea>
+<label for="episodeRuntime">Duración en minutos (opcional)</label><input id="episodeRuntime" type="number" min="0">
+<div style="display:flex;flex-wrap:wrap;gap:10px"><button type="button" id="prepareSeriesBtn">Consultar TMDB y preparar serie/episodio</button><button type="button" id="saveSeriesBtn">Guardar serie y episodio en GitHub</button></div>
+<div id="seriesStatus" class="status" hidden></div><div id="seriesPreview" class="preview" hidden></div>
+<p class="muted">Se guarda la ficha general de la serie en series.json y el episodio dentro de episodios.json. Para añadir más episodios, repite el proceso con el mismo ID TMDB y cambia temporada y número de episodio.</p>
+</div>
 <script>
 const CATALOG_URL='https://raw.githubusercontent.com/cristorodriguez13517-maker/PELICULAS-ESPEJO/main/peliculas.json';
 let updatedCatalog=null;
