@@ -18,7 +18,7 @@ button{background:#2478e8;color:#fff;border:0;border-radius:9px;padding:12px 17p
 button.secondary{background:#35445c}
 small,.muted{color:#9eabc0}.status{padding:12px;border-radius:8px;background:#0d1420;margin-top:12px;white-space:pre-wrap}
 .preview{display:flex;gap:16px;align-items:flex-start;margin-top:15px}.preview img{width:110px;border-radius:8px}.preview .preview-logo{display:block;width:auto;max-width:260px;max-height:76px;object-fit:contain;object-position:left center;margin:0 0 10px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}.preview h3{margin:0 0 6px}
-.notice{border-left:4px solid #e1a33a;padding:10px 12px;background:#211b10;border-radius:4px}
+.notice{border-left:4px solid #e1a33a;padding:10px 12px;background:#211b10;border-radius:4px}\n.series-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.series-actions button{margin:12px 0 0}.series-actions button:disabled{opacity:.45;cursor:not-allowed}\n@media(max-width:600px){.series-actions{flex-direction:column;align-items:stretch}.series-actions button{width:100%}}
 </style>
 </head>
 <body>
@@ -58,11 +58,10 @@ small,.muted{color:#9eabc0}.status{padding:12px;border-radius:8px;background:#0d
 <div class="card" id="seriesFields" hidden>
 <h2>Añadir o completar una serie</h2>
 <label for="seriesTmdb">ID TMDB de la serie</label><input id="seriesTmdb" inputmode="numeric" placeholder="ID de la serie en TMDB">
-<button type="button" id="prepareSeriesBtn">Consultar TMDB y cargar todas las temporadas y episodios</button>
+<div class="series-actions"><button type="button" id="prepareSeriesBtn">Consultar TMDB y cargar todas las temporadas y episodios</button><button type="button" id="saveSeriesBtn" disabled>Guardar serie y todos los episodios en GitHub</button></div>
 <div id="seriesStatus" class="status" hidden></div>
 <div id="seriesPreview" class="preview" hidden></div>
 <div id="episodesEditor"></div>
-<button type="button" id="saveSeriesBtn" hidden>Guardar serie y todos los episodios en GitHub</button>
 <p class="muted">Los títulos, sinopsis, imágenes y duración se rellenan desde TMDB. Solo tendrás que añadir los enlaces de YouTube y/o magnets en las calidades que tengas. Los episodios sin fuente se guardan igualmente con sus datos de TMDB.</p>
 </div>
 <script>
@@ -379,7 +378,7 @@ async function prepareSeries(){
    const heading=document.createElement("h2");heading.textContent="Temporada "+s.season;editor.appendChild(heading);
    s.episodes.forEach(ep=>{const prior=(preparedSeries.existingEpisodes[s.season]||preparedSeries.existingEpisodes[String(s.season)]||{}).capitulos||[];const old=prior.find(x=>Number(x.numero)===Number(ep.episode_number))||{};editor.appendChild(makeEpisodeEditor(s.season,{...ep,...old,episode_number:ep.episode_number,name:ep.name||old.titulo,overview:ep.overview||old.sinopsis,still_path:ep.still_path||""}).element);});
   });
-  $("saveSeriesBtn").hidden=false;
+  $("saveSeriesBtn").disabled=false;
   seriesSay("Carga completada. Revisa los episodios y añade las fuentes disponibles. No se publica nada hasta pulsar Guardar.");
  }catch(e){seriesSay("No se pudo cargar la serie: "+e.message);}
 }
