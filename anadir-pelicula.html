@@ -365,9 +365,7 @@ async function prepareSeries(){
   h3.textContent=show.name||show.original_name;p.textContent=show.overview||"";
   small.textContent=results.length+" temporadas · "+results.reduce((n,s)=>n+s.episodes.length,0)+" episodios · TMDB "+show.id;
   info.append(h3,p,small);
-  const logoLabel=document.createElement("label");logoLabel.textContent="Logo de la serie (TMDB automático; puedes cambiarlo):";
-  const logoInput=document.createElement("input");logoInput.type="url";logoInput.id="seriesLogoUrl";logoInput.placeholder="URL del logo transparente";logoInput.value=logoPath;logoInput.style.width="100%";
-  info.append(logoLabel,logoInput);preview.appendChild(info);
+  preview.appendChild(info);
   const editor=$("episodesEditor");editor.replaceChildren();
   results.forEach(s=>{
    const heading=document.createElement("h2");heading.textContent="Temporada "+s.season;editor.appendChild(heading);
