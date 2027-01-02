@@ -131,7 +131,7 @@ $('previewBtn').addEventListener('click',async()=>{
  if(/^\d+$/.test(id)){
   try{
    say('Buscando la película en el catálogo para añadir las direcciones…');
-   const existingResponse=await fetch(CATALOG_URL,{cache:'no-store'});
+   const existingResponse=await fetch(movieCatalogUrl(),{cache:'no-store'});
    if(existingResponse.status===404){/* Catálogo aún no creado: se consultará TMDB y se preparará uno nuevo. */}
    else if(!existingResponse.ok)throw new Error('No se pudo leer el catálogo (HTTP '+existingResponse.status+').');
    const existingCatalog=existingResponse.status===404?[]:await existingResponse.json();
@@ -179,7 +179,7 @@ $('previewBtn').addEventListener('click',async()=>{
   const [movieRes,imagesRes,catalogRes]=await Promise.all([
    fetch('https://api.themoviedb.org/3/movie/'+encodeURIComponent(id)+'?api_key='+encodeURIComponent(key)+'&language=es-ES'),
    fetch('https://api.themoviedb.org/3/movie/'+encodeURIComponent(id)+'/images?api_key='+encodeURIComponent(key)+'&include_image_language=es,null,en'),
-   fetch(CATALOG_URL,{cache:'no-store'})
+   fetch(movieCatalogUrl(),{cache:'no-store'})
   ]);
   if(!movieRes.ok)throw new Error('TMDB no ha encontrado esa película o la clave API no es válida (HTTP '+movieRes.status+').');
   if(!catalogRes.ok&&catalogRes.status!==404)throw new Error('No se pudo leer peliculas.json (HTTP '+catalogRes.status+').');
