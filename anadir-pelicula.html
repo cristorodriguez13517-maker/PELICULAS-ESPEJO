@@ -28,7 +28,15 @@ small,.muted{color:#9eabc0}.status{padding:12px;border-radius:8px;background:#0d
 <p class="muted" id="targetHelp">Las películas se guardan en peliculas.json de PELICULAS-ESPEJO. Las series y sus episodios se guardan en series.json y episodios.json de SERIES-ESPEJO.</p>
 </div>
 <p>Introduce el ID de TMDB para localizar su carátula. Puedes añadir una película nueva o completar las direcciones YouTube y Magnet de una ficha que ya esté en el catálogo.</p>
-<div class="card">
+<div class="card" id="credentialsFields"><label for="githubToken">Token de GitHub</label>
+<input id="githubToken" type="password" autocomplete="off" placeholder="Pega tu token de GitHub (fine-grained)">
+<small>Se guarda en este navegador para no tener que introducirlo cada vez. Usa un token fine-grained limitado a PELICULAS-ESPEJO y SERIES-ESPEJO, con permiso Contents: Read and write en ambos. No lo compartas.</small>
+<label for="key">Clave API de TMDB</label>
+<input id="key" type="password" autocomplete="off" placeholder="Pega tu clave API de TMDB para esta operación">
+<small>Se guarda en este navegador para que no tengas que introducirla cada vez. Solo se utiliza para consultar TMDB.</small>
+</div>
+<div class="card" id="movieFields">
+
 <label for="githubToken">Token de GitHub</label>
 <input id="githubToken" type="password" autocomplete="off" placeholder="Pega tu token de GitHub (fine-grained)">
 <small>Se guarda en este navegador para no tener que introducirlo cada vez. Usa un token fine-grained limitado a este repositorio y con permiso Contents: Read and write. No lo compartas.</small>
