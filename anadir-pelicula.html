@@ -346,6 +346,15 @@ async function prepareSeries(){
   const sr=await fetch(base+"?api_key="+encodeURIComponent(key)+"&language=es-ES");
   if(!sr.ok)throw new Error("TMDB no encontró la serie o la clave no es válida (HTTP "+sr.status+").");
   const show=await sr.json();
+  let logoPath="";
+  try{
+   const ir=await fetch(base+"/images?api_key="+encodeURIComponent(key)+"&include_image_language=es,en,null");
+   if(ir.ok){
+    const images=await ir.json(),logos=images.logos||[];
+    const chosen=logos.find(x=>x.iso_639_1==="es")||logos.find(x=>x.iso_639_1==="en")||logos.find(x=>x.iso_639_1===null)||logos[0];
+    if(chosen?.file_path)logoPath=tmdbImage(chosen.file_path,"w500");
+   }
+  }catch(e){console.warn("TMDB no devolvió logo para la serie",e);}
   const seasons=(show.seasons||[]).filter(s=>Number(s.season_number)>0);
   const results=await Promise.all(seasons.map(async s=>{
    const r=await fetch(base+"/season/"+s.season_number+"?api_key="+encodeURIComponent(key)+"&language=es-ES");
@@ -354,14 +363,17 @@ async function prepareSeries(){
   }));
   let existingEpisodes={};
   try{const er=await fetch("https://raw.githubusercontent.com/cristorodriguez13517-maker/SERIES-ESPEJO/main/episodios.json?ts="+Date.now(),{cache:"no-store"});if(er.ok){const all=await er.json();existingEpisodes=all[String(show.id)]||{};}}catch(e){console.warn("No se pudieron precargar las fuentes existentes",e);}
-  preparedSeries={show,seasons:results,existingEpisodes};
+  preparedSeries={show,seasons:results,existingEpisodes,logoUrl:logoPath};
   const preview=$("seriesPreview");preview.hidden=false;
   preview.replaceChildren();
   if(show.poster_path){const img=document.createElement("img");img.alt="Póster";img.src=tmdbImage(show.poster_path,"w500");preview.appendChild(img);}
   const info=document.createElement("div"),h3=document.createElement("h3"),p=document.createElement("p"),small=document.createElement("small");
   h3.textContent=show.name||show.original_name;p.textContent=show.overview||"";
   small.textContent=results.length+" temporadas · "+results.reduce((n,s)=>n+s.episodes.length,0)+" episodios · TMDB "+show.id;
-  info.append(h3,p,small);preview.appendChild(info);
+  info.append(h3,p,small);
+  const logoLabel=document.createElement("label");logoLabel.textContent="Logo de la serie (TMDB automático; puedes cambiarlo):";
+  const logoInput=document.createElement("input");logoInput.type="url";logoInput.id="seriesLogoUrl";logoInput.placeholder="URL del logo transparente";logoInput.value=logoPath;logoInput.style.width="100%";
+  info.append(logoLabel,logoInput);preview.appendChild(info);
   const editor=$("episodesEditor");editor.replaceChildren();
   results.forEach(s=>{
    const heading=document.createElement("h2");heading.textContent="Temporada "+s.season;editor.appendChild(heading);
@@ -432,7 +444,7 @@ async function saveSeries(){
   if(!Array.isArray(sr.data)||!er.data||typeof er.data!=="object"||Array.isArray(er.data))throw new Error("Estructura JSON no reconocida. No se ha escrito nada.");
   const existing=sr.data.find(x=>String(x.tmdb_id||x.id)===sid);
   const details={id:sid,tmdb_id:show.id,playlist_position:existing?.playlist_position??sr.data.length,type:"series",title:show.name||show.original_name||"",
-   poster:tmdbImage(show.poster_path),backdrop:tmdbImage(show.backdrop_path,"original"),overview:show.overview||"",first_air_date:show.first_air_date||"",
+   poster:tmdbImage(show.poster_path),backdrop:tmdbImage(show.backdrop_path,"original"),logo:($("seriesLogoUrl")?.value.trim()||preparedSeries.logoUrl||existing?.logo||""),overview:show.overview||"",first_air_date:show.first_air_date||"",
    genres:(show.genres||[]).map(g=>g.name).join(", "),vote_average:Number(show.vote_average)||0,number_of_seasons:Number(show.number_of_seasons)||seasons.length,age_rating:existing?.age_rating||""};
   if(existing)Object.assign(existing,details);else sr.data.unshift(details);
   const prior=er.data[sid]||[];
