@@ -99,8 +99,8 @@ async function loadExistingMovieByTmdb(){
  try{
   say('Buscando la película y recuperando sus direcciones del catálogo…');
   const response=await fetch(CATALOG_URL,{cache:'no-store'});
-  if(!response.ok)throw new Error('No se pudo leer peliculas.json (HTTP '+response.status+').');
-  const catalog=await response.json();
+  if(!response.ok&&response.status!==404)throw new Error('No se pudo leer peliculas.json (HTTP '+response.status+').');
+  const catalog=response.status===404?[]:await response.json();
   if(!Array.isArray(catalog))throw new Error('El catálogo no tiene el formato esperado.');
   const entry=catalog.find(x=>String(x.tmdb_id)===String(id));
   if(!entry){say('Ese ID TMDB todavía no existe en el catálogo. Puedes completar la ficha como una película nueva.');return;}
@@ -142,8 +142,8 @@ $('previewBtn').addEventListener('click',async()=>{
   try{
    say('Buscando la película en el catálogo para añadir las direcciones…');
    const existingResponse=await fetch(CATALOG_URL,{cache:'no-store'});
-   if(!existingResponse.ok)throw new Error('No se pudo leer el catálogo (HTTP '+existingResponse.status+').');
-   const existingCatalog=await existingResponse.json();
+   if(!existingResponse.ok&&existingResponse.status!==404)throw new Error('No se pudo leer el catálogo (HTTP '+existingResponse.status+').');
+   const existingCatalog=existingResponse.status===404?[]:await existingResponse.json();
    if(!Array.isArray(existingCatalog))throw new Error('El catálogo no tiene el formato esperado.');
    const existingIndex=existingCatalog.findIndex(x=>String(x.tmdb_id)===String(id));
    if(existingIndex>=0){
@@ -191,8 +191,8 @@ $('previewBtn').addEventListener('click',async()=>{
    fetch(CATALOG_URL,{cache:'no-store'})
   ]);
   if(!movieRes.ok)throw new Error('TMDB no ha encontrado esa película o la clave API no es válida (HTTP '+movieRes.status+').');
-  if(!catalogRes.ok)throw new Error('No se pudo leer peliculas.json (HTTP '+catalogRes.status+').');
-  const movie=await movieRes.json(), imageData=imagesRes.ok?await imagesRes.json():{logos:[]}, catalog=workingCatalog?JSON.parse(JSON.stringify(workingCatalog)):await catalogRes.json();
+  if(!catalogRes.ok&&catalogRes.status!==404)throw new Error('No se pudo leer peliculas.json (HTTP '+catalogRes.status+').');
+  const movie=await movieRes.json(), imageData=imagesRes.ok?await imagesRes.json():{logos:[]}, catalog=workingCatalog?JSON.parse(JSON.stringify(workingCatalog)):(catalogRes.status===404?[]:await catalogRes.json());
   const logos=Array.isArray(imageData.logos)?imageData.logos:[];
   const logoImage=logos.find(x=>x.iso_639_1==='es')||logos.find(x=>x.iso_639_1==='en')||logos.find(x=>x.iso_639_1===null)||logos[0]||null;
   const logo=logoImage&&logoImage.file_path?'https://image.tmdb.org/t/p/w780'+logoImage.file_path:'';
@@ -306,6 +306,7 @@ function updateTargetMode(){
  CATALOG_URL=rawCatalogUrl();
  $("movieFields").hidden=!(valid&&type==="movie");
  $("seriesFields").hidden=!(valid&&type==="series");
+ updatedCatalog=null;$("downloadBtn").disabled=true;$("preview").hidden=true;preparedSeries=null;$("episodesEditor").replaceChildren();$("saveSeriesBtn").disabled=true;
  $("targetHelp").textContent=valid?(type==="movie"?"Las películas se guardarán en "+repo+"/peliculas.json.":"Las series y sus episodios se guardarán en "+repo+"/series.json y "+repo+"/episodios.json."):"Selecciona un repositorio y el tipo de contenido.";
 }
 $("targetRepo").addEventListener("change",updateTargetMode);
