@@ -20,7 +20,13 @@ small,.muted{color:#9eabc0}.status{padding:12px;border-radius:8px;background:#0d
 </style>
 </head>
 <body>
-<h1>🎬 Añadir o completar una película</h1>
+<h1>🎬 Añadir contenido a SharkTV</h1><div class="card">
+<label for="targetRepo">Repositorio donde publicar</label>
+<select id="targetRepo"><option value="PELICULAS-ESPEJO">PELICULAS-ESPEJO · catálogo de películas</option><option value="SERIES-ESPEJO">SERIES-ESPEJO · catálogo de series</option></select>
+<label for="contentType">Tipo de contenido</label>
+<select id="contentType"><option value="movie">Película</option><option value="series">Serie / episodio</option></select>
+<p class="muted" id="targetHelp">Las películas se guardan en peliculas.json de PELICULAS-ESPEJO. Las series y sus episodios se guardan en series.json y episodios.json de SERIES-ESPEJO.</p>
+</div>
 <p>Introduce el ID de TMDB para localizar su carátula. Puedes añadir una película nueva o completar las direcciones YouTube y Magnet de una ficha que ya esté en el catálogo.</p>
 <div class="card">
 <label for="githubToken">Token de GitHub</label>
@@ -262,6 +268,130 @@ $('downloadBtn').addEventListener('click',async()=>{
  finally{$('downloadBtn').disabled=false;}
 });
 
+
+
+// Selector de destino y tipo de contenido. Se conservan las funciones originales de películas.
+const TARGETS={
+ "PELICULAS-ESPEJO":{type:"movie",file:"peliculas.json"},
+ "SERIES-ESPEJO":{type:"series",file:"series.json",episodes:"episodios.json"}
+};
+let preparedSeries=null;
+function updateTargetMode(){
+ const repo=$("targetRepo").value, type=$("contentType").value;
+ const valid=TARGETS[repo]&&TARGETS[repo].type===type;
+ $("movieFields").hidden=!(valid&&type==="movie");
+ $("seriesFields").hidden=!(valid&&type==="series");
+ $("targetHelp").textContent=valid
+  ?(type==="movie"?"Las películas se guardan en peliculas.json de PELICULAS-ESPEJO.":"Las series se guardan en series.json y los episodios en episodios.json de SERIES-ESPEJO.")
+  :"Esta combinación todavía no está habilitada porque el repositorio tiene una estructura de catálogo distinta. Elige PELICULAS-ESPEJO para películas o SERIES-ESPEJO para series.";
+}
+$("targetRepo").addEventListener("change",()=>{
+ const target=TARGETS[$("targetRepo").value];
+ if(target)$("contentType").value=target.type;
+ updateTargetMode();
+});
+$("contentType").addEventListener("change",updateTargetMode);
+updateTargetMode();
+function seriesSay(s){$("seriesStatus").hidden=false;$("seriesStatus").textContent=s;}
+function extractYoutubeId(url){
+ try{const u=new URL(url);if(u.hostname==="youtu.be")return u.pathname.slice(1).split("/")[0];return u.searchParams.get("v")||"";}catch{return "";}
+}
+async function prepareSeries(){
+ const id=$("seriesTmdb").value.trim(),key=$("key").value.trim();
+ if(!/^\d+$/.test(id)||!key){seriesSay("Introduce una clave TMDB y un ID numérico de serie.");return;}
+ try{
+  localStorage.setItem(TMDB_KEY_STORAGE,key);
+  seriesSay("Consultando la serie y los datos del episodio en TMDB…");
+  const season=Number($("seasonNumber").value)||1,episode=Number($("episodeNumber").value)||1;
+  const [sr,er]=await Promise.all([
+   fetch("https://api.themoviedb.org/3/tv/"+encodeURIComponent(id)+"?api_key="+encodeURIComponent(key)+"&language=es-ES"),
+   fetch("https://api.themoviedb.org/3/tv/"+encodeURIComponent(id)+"/season/"+season+"/episode/"+episode+"?api_key="+encodeURIComponent(key)+"&language=es-ES")
+  ]);
+  if(!sr.ok)throw new Error("TMDB no encontró la serie o la clave no es válida (HTTP "+sr.status+").");
+  const show=await sr.json();
+  let ep={};
+  if(er.ok)ep=await er.json();
+  if(!$("episodeTitle").value.trim())$("episodeTitle").value=ep.name||("Episodio "+episode);
+  if(!$("episodeOverview").value.trim())$("episodeOverview").value=ep.overview||"";
+  if(!$("episodeRuntime").value&&ep.runtime)$("episodeRuntime").value=ep.runtime;
+  preparedSeries={show,season,episode,episodeData:ep};
+  $("seriesPreview").hidden=false;
+  $("seriesPreview").innerHTML=(show.poster_path?'<img alt="Póster" src="https://image.tmdb.org/t/p/w500'+show.poster_path+'">':"")+'<div><h3></h3><p></p><small></small></div>';
+  $("seriesPreview").querySelector("h3").textContent=show.name+" · T"+season+" E"+episode;
+  $("seriesPreview").querySelector("p").textContent=ep.name||$("episodeTitle").value;
+  $("seriesPreview").querySelector("small").textContent="TMDB "+show.id+" · "+(show.first_air_date||"").slice(0,4)+" · "+(show.genres||[]).map(g=>g.name).join(", ");
+  seriesSay("Datos preparados. Al guardar se actualizarán series.json y episodios.json en SERIES-ESPEJO. No se modifica la lista de YouTube existente.");
+ }catch(e){seriesSay("No se pudo preparar la serie: "+e.message);}
+}
+async function githubGetJson(repoName,path,token){
+ const url="https://api.github.com/repos/cristorodriguez13517-maker/"+repoName+"/contents/"+path+"?ref=main";
+ const r=await fetch(url,{headers:{Accept:"application/vnd.github+json",Authorization:"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28"},cache:"no-store"});
+ if(!r.ok)throw new Error("No se pudo leer "+path+" (HTTP "+r.status+"). Comprueba que el token tenga acceso al repositorio "+repoName+".");
+ const file=await r.json();
+ const bytes=Uint8Array.from(atob(file.content.replace(/\n/g,"")),c=>c.charCodeAt(0));
+ return {sha:file.sha,data:JSON.parse(new TextDecoder().decode(bytes))};
+}
+async function githubPutJson(repoName,path,data,sha,token,message){
+ const headers={Accept:"application/vnd.github+json",Authorization:"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28"};
+ const content=JSON.stringify(data,null,2);
+ const bytes=new TextEncoder().encode(content);let binary="";
+ for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+ const r=await fetch("https://api.github.com/repos/cristorodriguez13517-maker/"+repoName+"/contents/"+path,{
+  method:"PUT",headers:{...headers,"Content-Type":"application/json"},
+  body:JSON.stringify({message,content:btoa(binary),sha,branch:"main"})
+ });
+ if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.message||("GitHub no pudo guardar "+path+" (HTTP "+r.status+")."));}
+ return await r.json();
+}
+async function saveSeries(){
+ if($("targetRepo").value!=="SERIES-ESPEJO"||$("contentType").value!=="series"){seriesSay("Selecciona SERIES-ESPEJO y Serie / episodio.");return;}
+ if(!preparedSeries){seriesSay("Primero consulta TMDB y prepara la ficha.");return;}
+ const token=$("githubToken").value.trim();
+ if(!token){seriesSay("Introduce tu token de GitHub.");return;}
+ const {show,season,episode,episodeData}=preparedSeries;
+ const youtube=$("episodeYoutube").value.trim();
+ if(youtube&&!extractYoutubeId(youtube)){seriesSay("El enlace de YouTube no parece válido.");return;}
+ try{
+  localStorage.setItem(GITHUB_TOKEN_STORAGE,token);
+  seriesSay("Leyendo los dos JSON de SERIES-ESPEJO…");
+  const [sr,er]=await Promise.all([githubGetJson("SERIES-ESPEJO","series.json",token),githubGetJson("SERIES-ESPEJO","episodios.json",token)]);
+  if(!Array.isArray(sr.data)||!er.data||typeof er.data!=="object"||Array.isArray(er.data))throw new Error("La estructura actual de los catálogos no es la esperada. No se ha escrito nada.");
+  const sid=String(show.id);
+  const existing=sr.data.find(x=>String(x.tmdb_id||x.id)===sid);
+  const details={
+   id:sid,tmdb_id:show.id,playlist_position:existing?.playlist_position??sr.data.length,type:"series",
+   title:show.name||show.original_name||"",poster:show.poster_path?"https://image.tmdb.org/t/p/w780"+show.poster_path:"",
+   backdrop:show.backdrop_path?"https://image.tmdb.org/t/p/original"+show.backdrop_path:"",
+   overview:show.overview||"",first_air_date:show.first_air_date||"",
+   genres:(show.genres||[]).map(g=>g.name).join(", "),vote_average:Number(show.vote_average)||0,
+   number_of_seasons:Number(show.number_of_seasons)||season,age_rating:existing?.age_rating||""
+  };
+  if(existing){Object.assign(existing,details);}else sr.data.unshift(details);
+  const list=Array.isArray(er.data[sid])?er.data[sid]:[];
+  let seasonRow=list.find(x=>Number(x.numero)===season);
+  if(!seasonRow){seasonRow={numero:season,capitulos:[]};list.push(seasonRow);list.sort((a,b)=>a.numero-b.numero);}
+  if(!Array.isArray(seasonRow.capitulos))seasonRow.capitulos=[];
+  const episodeEntry={
+   numero:episode,titulo:$("episodeTitle").value.trim()||episodeData.name||("Episodio "+episode),
+   imagen:episodeData.still_path?"https://image.tmdb.org/t/p/w780"+episodeData.still_path:"",
+   url:youtube,youtube_id:extractYoutubeId(youtube),
+   youtube_title:youtube?details.title+" S"+String(season).padStart(2,"0")+"E"+String(episode).padStart(2,"0")+" - "+($("episodeTitle").value.trim()||episodeData.name||""):"",
+   sinopsis:$("episodeOverview").value.trim()||episodeData.overview||"",
+   duracion:Number($("episodeRuntime").value)||episodeData.runtime||0
+  };
+  const oldIndex=seasonRow.capitulos.findIndex(x=>Number(x.numero)===episode);
+  if(oldIndex>=0)seasonRow.capitulos[oldIndex]={...seasonRow.capitulos[oldIndex],...episodeEntry};else seasonRow.capitulos.push(episodeEntry);
+  seasonRow.capitulos.sort((a,b)=>a.numero-b.numero);
+  er.data[sid]=list;
+  seriesSay("Guardando series.json…");
+  await githubPutJson("SERIES-ESPEJO","series.json",sr.data,sr.sha,token,"Añadir o actualizar serie desde SharkTV");
+  seriesSay("Serie guardada. Guardando episodios.json…");
+  await githubPutJson("SERIES-ESPEJO","episodios.json",er.data,er.sha,token,"Añadir o actualizar episodio desde SharkTV");
+  seriesSay("¡Serie y episodio guardados en SERIES-ESPEJO!\nSerie: "+details.title+" · Temporada "+season+" · Episodio "+episode+".");
+ }catch(e){seriesSay("No se pudo completar el guardado: "+e.message+"\nSi series.json se guardó antes del error, comprueba el repositorio antes de repetir.");}
+}
+$("prepareSeriesBtn").addEventListener("click",prepareSeries);
+$("saveSeriesBtn").addEventListener("click",saveSeries);
 
 </script>
 </body></html>
