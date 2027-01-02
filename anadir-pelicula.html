@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SharkTV · Añadir película</title>
 <style>
+.episode-source-row{display:grid;grid-template-columns:minmax(0,1fr) 150px auto;gap:8px;align-items:center;margin:8px 0}.episode-source-row input,.episode-source-row select{min-width:0}.episode-source-row button{margin:0}.episode-source-rows{margin:8px 0 4px}
+@media(max-width:600px){.episode-source-row{grid-template-columns:minmax(0,1fr) 110px auto;gap:5px}.episode-source-row button{padding:10px 8px}}
 :root{color-scheme:dark;font-family:Arial,sans-serif;background:#080b12;color:#f5f7fb}
 *{box-sizing:border-box}body{max-width:820px;margin:0 auto;padding:24px 16px 48px}
 h1{font-size:1.7rem;margin:0 0 8px}p{color:#b9c3d4;line-height:1.5}
@@ -311,20 +313,29 @@ function makeEpisodeEditor(seasonNo,ep){
  const title=document.createElement("h3");title.textContent="T"+seasonNo+" · E"+ep.episode_number+" — "+(ep.name||"Episodio");wrap.appendChild(title);
  const synopsis=document.createElement("p");synopsis.textContent=ep.overview||"Sin sinopsis disponible en TMDB.";wrap.appendChild(synopsis);
  const meta=document.createElement("small");meta.textContent=(ep.air_date||"Sin fecha")+" · "+(ep.runtime?ep.runtime+" min":"Duración no disponible");wrap.appendChild(meta);
- const fields=[
-  ["YouTube","youtube","url","https://www.youtube.com/watch?v=..."],
-  ["4K","4k","magnet","magnet:?xt=..."],
-  ["FHD (1080p)","fhd","magnet","magnet:?xt=..."],
-  ["HD (720p)","hd","magnet","magnet:?xt=..."],
-  ["SD","sd","magnet","magnet:?xt=..."]
- ];
- const inputs={};
- fields.forEach(([label,key,type,placeholder])=>{
-  const l=document.createElement("label");l.textContent=label;wrap.appendChild(l);
-  const input=document.createElement("input");input.type="url";input.placeholder=placeholder;input.dataset.source=key;input.autocomplete="off";wrap.appendChild(input);inputs[key]=input;
- });
+ const youtubeLabel=document.createElement("label");youtubeLabel.textContent="YouTube (opcional)";wrap.appendChild(youtubeLabel);
+ const youtubeInput=document.createElement("input");youtubeInput.type="url";youtubeInput.placeholder="https://www.youtube.com/watch?v=...";youtubeInput.dataset.source="youtube";youtubeInput.autocomplete="off";wrap.appendChild(youtubeInput);
+ const sourcesTitle=document.createElement("h4");sourcesTitle.textContent="Fuentes de reproducción";wrap.appendChild(sourcesTitle);
+ const rows=document.createElement("div");rows.className="episode-source-rows";wrap.appendChild(rows);
+ function addSourceRow(source={}) {
+  const row=document.createElement("div");row.className="episode-source-row";
+  const input=document.createElement("input");input.type="text";input.className="episode-source-value";input.placeholder="Pega aquí magnet:?xt=... o enlace acestream://...";input.value=source.magnet||source.acestream_url||"";
+  const select=document.createElement("select");select.className="episode-source-quality";
+  [["4K","4K"],["Full HD (1080p)","FHD"],["HD (720p)","HD"],["SD","SD"],["AceStream","AceStream"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;select.appendChild(option);});
+  const q=String(source.calidad||source.quality||"");
+  select.value=/ace/i.test(q)||source.acestream_url?"AceStream":(/4k|2160/i.test(q)?"4K":(/hd \(720p\)|^hd$/i.test(q)?"HD":(/sd/i.test(q)?"SD":"Full HD (1080p)")));
+  const remove=document.createElement("button");remove.type="button";remove.className="secondary remove-episode-source";remove.textContent="Quitar";
+  remove.addEventListener("click",()=>row.remove());
+  row.append(input,select,remove);rows.appendChild(row);
+ }
+ const oldSources=Array.isArray(ep.fuentes)?ep.fuentes.filter(x=>x&&x.magnet):[];
+ if(ep.magnet&&!oldSources.some(x=>x.magnet===ep.magnet))oldSources.unshift({calidad:ep.quality||"Full HD (1080p)",magnet:ep.magnet});
+ if(ep.acestream_url||ep.acestream)oldSources.push({calidad:"AceStream",magnet:ep.acestream_url||ep.acestream});
+ if(oldSources.length)oldSources.forEach(addSourceRow);else addSourceRow();
+ const addSource=document.createElement("button");addSource.type="button";addSource.className="secondary add-episode-source";addSource.textContent="＋ Añadir magnet / AceStream";addSource.addEventListener("click",()=>addSourceRow());wrap.appendChild(addSource);
+ youtubeInput.value=ep.youtube_id?"https://www.youtube.com/watch?v="+ep.youtube_id:(ep.url||ep.youtube_url||"");
  wrap.dataset.season=seasonNo;wrap.dataset.episode=ep.episode_number;
- return {element:wrap,ep,inputs};
+ return {element:wrap,ep};
 }
 async function prepareSeries(){
  const id=$("seriesTmdb").value.trim(),key=$("key").value.trim();
@@ -341,7 +352,9 @@ async function prepareSeries(){
    if(!r.ok)throw new Error("No se pudo cargar la temporada "+s.season_number+" (HTTP "+r.status+").");
    const data=await r.json();return {season:s.season_number,episodes:data.episodes||[]};
   }));
-  preparedSeries={show,seasons:results};
+  let existingEpisodes={};
+  try{const er=await fetch("https://raw.githubusercontent.com/cristorodriguez13517-maker/SERIES-ESPEJO/main/episodios.json?ts="+Date.now(),{cache:"no-store"});if(er.ok){const all=await er.json();existingEpisodes=all[String(show.id)]||{};}}catch(e){console.warn("No se pudieron precargar las fuentes existentes",e);}
+  preparedSeries={show,seasons:results,existingEpisodes};
   const preview=$("seriesPreview");preview.hidden=false;
   preview.replaceChildren();
   if(show.poster_path){const img=document.createElement("img");img.alt="Póster";img.src=tmdbImage(show.poster_path,"w500");preview.appendChild(img);}
@@ -352,7 +365,7 @@ async function prepareSeries(){
   const editor=$("episodesEditor");editor.replaceChildren();
   results.forEach(s=>{
    const heading=document.createElement("h2");heading.textContent="Temporada "+s.season;editor.appendChild(heading);
-   s.episodes.forEach(ep=>editor.appendChild(makeEpisodeEditor(s.season,ep).element));
+   s.episodes.forEach(ep=>{const prior=(preparedSeries.existingEpisodes[s.season]||preparedSeries.existingEpisodes[String(s.season)]||{}).capitulos||[];const old=prior.find(x=>Number(x.numero)===Number(ep.episode_number))||{};editor.appendChild(makeEpisodeEditor(s.season,{...ep,...old,episode_number:ep.episode_number,name:ep.name||old.titulo,overview:ep.overview||old.sinopsis,still_path:ep.still_path||""}).element);});
   });
   $("saveSeriesBtn").hidden=false;
   seriesSay("Carga completada. Revisa los episodios y añade las fuentes disponibles. No se publica nada hasta pulsar Guardar.");
@@ -387,18 +400,27 @@ async function saveSeries(){
    const season=Number(card.dataset.season),number=Number(card.dataset.episode);
    const ep=seasons.find(s=>s.season===season)?.episodes.find(e=>Number(e.episode_number)===number);
    if(!ep)return;
-   const val=k=>card.querySelector('[data-source="'+k+'"]').value.trim();
-   const youtube=val("youtube");
+   const youtube=card.querySelector('[data-source="youtube"]').value.trim();
    if(youtube&&!extractYoutubeId(youtube))throw new Error("Enlace YouTube no válido en T"+season+" E"+number+".");
-   const sources=[];
-   [["4k","4K"],["fhd","Full HD (1080p)"],["hd","HD (720p)"],["sd","SD"]].forEach(([k,label])=>{if(val(k))sources.push({calidad:label,magnet:val(k)});});
-   const oldUrl=youtube||"";
+   const sources=[];let acestream="";
+   for(const row of card.querySelectorAll(".episode-source-row")){
+    const raw=row.querySelector(".episode-source-value").value.trim();
+    const quality=row.querySelector(".episode-source-quality").value;
+    if(!raw)continue;
+    if(quality==="AceStream"){
+     if(!/^acestream:\/\//i.test(raw)&&!/^[a-f0-9]{40}$/i.test(raw))throw new Error("AceStream no válido en T"+season+" E"+number+".");
+     acestream=/^acestream:\/\//i.test(raw)?raw:"acestream://"+raw;
+    }else{
+     if(!/^magnet:\?xt=urn:btih:[a-z0-9]{32,40}/i.test(raw))throw new Error("Magnet no válido para "+quality+" en T"+season+" E"+number+".");
+     sources.push({calidad:quality,magnet:raw});
+    }
+   }
    const entry={
     numero:number,titulo:ep.name||("Episodio "+number),
     imagen:tmdbImage(ep.still_path),sinopsis:ep.overview||"",
-    duracion:Number(ep.runtime)||0,url:oldUrl,youtube_id:extractYoutubeId(youtube),
+    duracion:Number(ep.runtime)||0,url:youtube,youtube_id:extractYoutubeId(youtube),
     youtube_title:youtube?(show.name+" S"+String(season).padStart(2,"0")+"E"+String(number).padStart(2,"0")+" - "+(ep.name||"")):"",
-    fuentes:sources
+    fuentes:sources,acestream_url:acestream
    };
    if(sources.length){entry.magnet=sources[0].magnet;entry.quality=sources[0].calidad;}
    if(!seasonMap[season])seasonMap[season]=[];
@@ -416,7 +438,7 @@ async function saveSeries(){
   const bySeason=new Map(prior.map(s=>[Number(s.numero),s]));
   Object.entries(seasonMap).forEach(([sn,eps])=>{
    const old=bySeason.get(Number(sn));const oldEps=old?.capitulos||[];
-   const merged=eps.map(ep=>{const prev=oldEps.find(x=>Number(x.numero)===ep.numero);return {...prev,...ep,fuentes:ep.fuentes.length?ep.fuentes:(prev?.fuentes||[]),url:ep.url||prev?.url||"",youtube_id:ep.youtube_id||prev?.youtube_id||""};});
+   const merged=eps.map(ep=>{const prev=oldEps.find(x=>Number(x.numero)===ep.numero);return {...prev,...ep,fuentes:ep.fuentes,acestream_url:ep.acestream_url||"",url:ep.url,youtube_id:ep.youtube_id};});
    bySeason.set(Number(sn),{numero:Number(sn),capitulos:merged});
   });
   er.data[sid]=[...bySeason.values()].sort((a,b)=>a.numero-b.numero);
