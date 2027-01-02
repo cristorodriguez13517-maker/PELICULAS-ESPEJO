@@ -27,7 +27,7 @@ small,.muted{color:#9eabc0}.status{padding:12px;border-radius:8px;background:#0d
 <select id="targetRepo"><option value="PELICULAS-ESPEJO">PELICULAS-ESPEJO · catálogo de películas</option><option value="SERIES-ESPEJO">SERIES-ESPEJO · catálogo de series</option></select>
 <label for="contentType">Tipo de contenido</label>
 <select id="contentType"><option value="movie">Película</option><option value="series">Serie / episodio</option></select>
-<p class="muted" id="targetHelp">Las películas se guardan en peliculas.json de PELICULAS-ESPEJO. Las series y sus episodios se guardan en series.json y episodios.json de SERIES-ESPEJO.</p>
+<p class="muted" id="targetHelp">PELICULAS-ESPEJO admite películas y series. SERIES-ESPEJO mantiene su catálogo de series.</p>
 </div>
 <p>Introduce el ID de TMDB para localizar su carátula. Puedes añadir una película nueva o completar las direcciones YouTube y Magnet de una ficha que ya esté en el catálogo.</p>
 <div class="card" id="credentialsFields"><label for="githubToken">Token de GitHub</label>
@@ -285,16 +285,16 @@ $('downloadBtn').addEventListener('click',async()=>{
 
 // Selector de destino y tipo de contenido.
 const TARGETS={
- "PELICULAS-ESPEJO":{type:"movie",file:"peliculas.json"},
- "SERIES-ESPEJO":{type:"series",file:"series.json",episodes:"episodios.json"}
+ "PELICULAS-ESPEJO":{types:["movie","series"],file:"peliculas.json",series:"series.json",episodes:"episodios.json"},
+ "SERIES-ESPEJO":{types:["series"],file:"series.json",series:"series.json",episodes:"episodios.json"}
 };
 let preparedSeries=null;
 function updateTargetMode(){
  const repo=$("targetRepo").value,type=$("contentType").value;
- const valid=TARGETS[repo]&&TARGETS[repo].type===type;
+ const target=TARGETS[repo],valid=!!(target&&target.types.includes(type));
  $("movieFields").hidden=!(valid&&type==="movie");
  $("seriesFields").hidden=!(valid&&type==="series");
- $("targetHelp").textContent=valid?(type==="movie"?"Las películas se guardan en peliculas.json de PELICULAS-ESPEJO.":"Las series se guardan en series.json y los episodios en episodios.json de SERIES-ESPEJO."):"Esta combinación todavía no está habilitada.";
+ $("targetHelp").textContent=valid?(type==="movie"?"Las películas se guardan en peliculas.json de PELICULAS-ESPEJO.":"Las series y sus episodios se guardan en series.json y episodios.json de "+repo+"."):"Esta combinación todavía no está habilitada.";
 }
 $("targetRepo").addEventListener("change",()=>{const t=TARGETS[$("targetRepo").value];if(t)$("contentType").value=t.type;updateTargetMode();});
 $("contentType").addEventListener("change",updateTargetMode);updateTargetMode();
@@ -356,7 +356,7 @@ async function prepareSeries(){
    const data=await r.json();return {season:s.season_number,episodes:data.episodes||[]};
   }));
   let existingEpisodes={};
-  try{const er=await fetch("https://raw.githubusercontent.com/cristorodriguez13517-maker/SERIES-ESPEJO/main/episodios.json?ts="+Date.now(),{cache:"no-store"});if(er.ok){const all=await er.json();existingEpisodes=all[String(show.id)]||{};}}catch(e){console.warn("No se pudieron precargar las fuentes existentes",e);}
+  const repo=$("targetRepo").value;try{const er=await fetch("https://raw.githubusercontent.com/cristorodriguez13517-maker/"+repo+"/main/episodios.json?ts="+Date.now(),{cache:"no-store"});if(er.ok){const all=await er.json();existingEpisodes=all[String(show.id)]||{};}}catch(e){console.warn("No se pudieron precargar las fuentes existentes",e);}
   preparedSeries={show,seasons:results,existingEpisodes,logoUrl:logoPath};
   const preview=$("seriesPreview");preview.hidden=false;
   preview.replaceChildren();
@@ -380,6 +380,7 @@ async function prepareSeries(){
 async function githubGetJson(repoName,path,token){
  const url="https://api.github.com/repos/cristorodriguez13517-maker/"+repoName+"/contents/"+path+"?ref=main";
  const r=await fetch(url,{headers:{Accept:"application/vnd.github+json",Authorization:"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28"},cache:"no-store"});
+ if(r.status===404)return {sha:null,data:path==="series.json"?[]:{}};
  if(!r.ok)throw new Error("No se pudo leer "+path+" (HTTP "+r.status+"). Comprueba los permisos del token para "+repoName+".");
  const file=await r.json(),bytes=Uint8Array.from(atob(file.content.replace(/\n/g,"")),c=>c.charCodeAt(0));
  return {sha:file.sha,data:JSON.parse(new TextDecoder().decode(bytes))};
@@ -389,7 +390,7 @@ async function githubPutJson(repoName,path,data,sha,token,message){
  for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
  const r=await fetch("https://api.github.com/repos/cristorodriguez13517-maker/"+repoName+"/contents/"+path,{
   method:"PUT",headers:{Accept:"application/vnd.github+json",Authorization:"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json"},
-  body:JSON.stringify({message,content:btoa(binary),sha,branch:"main"})
+  body:JSON.stringify({message,content:btoa(binary),...(sha?{sha}:{}),branch:"main"})
  });
  if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.message||("GitHub no pudo guardar "+path+" (HTTP "+r.status+")."));}
  return r.json();
@@ -416,29 +417,30 @@ async function deleteMovieFromCatalog(){
 $("deleteMovieBtn").addEventListener("click",deleteMovieFromCatalog);
 
 async function deleteSeriesFromCatalog(){
- const id=$("seriesTmdb").value.trim();
+ const repo=$("targetRepo").value,id=$("seriesTmdb").value.trim();
  if(!/^\d+$/.test(id)){seriesSay("Introduce el ID TMDB de la serie que quieres borrar.");return;}
- if(!confirm("¿Seguro que quieres borrar esta serie y TODOS sus episodios del catálogo SERIES-ESPEJO? Esta acción no se puede deshacer."))return;
+ if(!confirm("¿Seguro que quieres borrar esta serie y TODOS sus episodios del catálogo "+repo+"? Esta acción no se puede deshacer."))return;
  const token=$("githubToken").value.trim();if(!token){seriesSay("Introduce tu token de GitHub.");return;}
  try{
   $("deleteSeriesBtn").disabled=true;seriesSay("Buscando la serie y sus episodios en GitHub…");
-  const [sr,er]=await Promise.all([githubGetJson("SERIES-ESPEJO","series.json",token),githubGetJson("SERIES-ESPEJO","episodios.json",token)]);
+  const [sr,er]=await Promise.all([githubGetJson(repo,"series.json",token),githubGetJson(repo,"episodios.json",token)]);
   if(!Array.isArray(sr.data)||!er.data||typeof er.data!=="object"||Array.isArray(er.data))throw new Error("Los JSON no tienen el formato esperado.");
   const index=sr.data.findIndex(x=>String(x.tmdb_id||x.id)===id);
-  if(index<0)throw new Error("No hay ninguna serie con ese ID TMDB en SERIES-ESPEJO.");
+  if(index<0)throw new Error("No hay ninguna serie con ese ID TMDB en "+repo+".");
   const title=sr.data[index].title||"la serie";sr.data.splice(index,1);delete er.data[id];
   localStorage.setItem(GITHUB_TOKEN_STORAGE,token);
-  await githubPutJson("SERIES-ESPEJO","episodios.json",er.data,er.sha,token,"Eliminar episodios de serie desde SharkTV");
-  await githubPutJson("SERIES-ESPEJO","series.json",sr.data,sr.sha,token,"Eliminar serie del catálogo desde SharkTV");
+  await githubPutJson(repo,"episodios.json",er.data,er.sha,token,"Eliminar episodios de serie desde SharkTV");
+  await githubPutJson(repo,"series.json",sr.data,sr.sha,token,"Eliminar serie del catálogo desde SharkTV");
   preparedSeries=null;$("episodesEditor").replaceChildren();$("seriesPreview").hidden=true;$("saveSeriesBtn").disabled=true;
-  seriesSay("Se ha borrado «"+title+"» y todos sus episodios de SERIES-ESPEJO.");
+  seriesSay("Se ha borrado «"+title+"» y todos sus episodios de "+repo+".");
  }catch(e){seriesSay("No se pudo completar el borrado: "+e.message+" Comprueba ambos JSON antes de repetir la operación.");}
  finally{$("deleteSeriesBtn").disabled=!/^\d+$/.test($("seriesTmdb").value.trim());}
 }
 $("deleteSeriesBtn").addEventListener("click",deleteSeriesFromCatalog);
 
 async function saveSeries(){
- if($("targetRepo").value!=="SERIES-ESPEJO"||$("contentType").value!=="series"){seriesSay("Selecciona SERIES-ESPEJO y Serie.");return;}
+ const repo=$("targetRepo").value;
+ if(!TARGETS[repo]||!TARGETS[repo].types.includes("series")||$("contentType").value!=="series"){seriesSay("Selecciona un repositorio compatible y Serie.");return;}
  if(!preparedSeries){seriesSay("Primero consulta TMDB y carga los episodios.");return;}
  const token=$("githubToken").value.trim();if(!token){seriesSay("Introduce tu token de GitHub.");return;}
  const {show,seasons}=preparedSeries,sid=String(show.id);
@@ -476,8 +478,8 @@ async function saveSeries(){
    if(!seasonMap[season])seasonMap[season]=[];
    seasonMap[season].push(entry);
   });
-  seriesSay("Leyendo los catálogos de SERIES-ESPEJO…");
-  const [sr,er]=await Promise.all([githubGetJson("SERIES-ESPEJO","series.json",token),githubGetJson("SERIES-ESPEJO","episodios.json",token)]);
+  seriesSay("Leyendo los catálogos de "+repo+"…");
+  const [sr,er]=await Promise.all([githubGetJson(repo,"series.json",token),githubGetJson(repo,"episodios.json",token)]);
   if(!Array.isArray(sr.data)||!er.data||typeof er.data!=="object"||Array.isArray(er.data))throw new Error("Estructura JSON no reconocida. No se ha escrito nada.");
   const existing=sr.data.find(x=>String(x.tmdb_id||x.id)===sid);
   const details={id:sid,tmdb_id:show.id,playlist_position:existing?.playlist_position??0,type:"series",title:show.name||show.original_name||"",
@@ -494,10 +496,10 @@ async function saveSeries(){
   er.data[sid]=[...bySeason.values()].sort((a,b)=>a.numero-b.numero);
   localStorage.setItem(GITHUB_TOKEN_STORAGE,token);
   seriesSay("Guardando series.json…");
-  await githubPutJson("SERIES-ESPEJO","series.json",sr.data,sr.sha,token,"Añadir o actualizar serie desde SharkTV");
+  await githubPutJson(repo,"series.json",sr.data,sr.sha,token,"Añadir o actualizar serie desde SharkTV");
   seriesSay("Serie guardada. Guardando todos los episodios…");
-  await githubPutJson("SERIES-ESPEJO","episodios.json",er.data,er.sha,token,"Añadir o actualizar episodios desde SharkTV");
-  seriesSay("¡Guardado completado! "+details.title+" · "+cards.length+" episodios procesados en SERIES-ESPEJO.");
+  await githubPutJson(repo,"episodios.json",er.data,er.sha,token,"Añadir o actualizar episodios desde SharkTV");
+  seriesSay("¡Guardado completado! "+details.title+" · "+cards.length+" episodios procesados en "+repo+".");
  }catch(e){seriesSay("Error al guardar: "+e.message+"\nSi series.json ya se actualizó antes del error, comprueba el repositorio antes de repetir.");}
 }
 $("prepareSeriesBtn").addEventListener("click",prepareSeries);
