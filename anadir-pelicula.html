@@ -296,7 +296,7 @@ function updateTargetMode(){
  $("seriesFields").hidden=!(valid&&type==="series");
  $("targetHelp").textContent=valid?(type==="movie"?"Las películas se guardan en peliculas.json de PELICULAS-ESPEJO.":"Las series y sus episodios se guardan en series.json y episodios.json de "+repo+"."):"Esta combinación todavía no está habilitada.";
 }
-$("targetRepo").addEventListener("change",()=>{const t=TARGETS[$("targetRepo").value];if(t)$("contentType").value=t.type;updateTargetMode();});
+$("targetRepo").addEventListener("change",()=>{const t=TARGETS[$("targetRepo").value];if(t&&!t.types.includes($("contentType").value))$("contentType").value=t.types[0];updateTargetMode();});
 $("contentType").addEventListener("change",updateTargetMode);updateTargetMode();
 function seriesSay(s){$("seriesStatus").hidden=false;$("seriesStatus").textContent=s;}
 function extractYoutubeId(url){try{const u=new URL(url);if(u.hostname==="youtu.be")return u.pathname.slice(1).split("/")[0];return u.searchParams.get("v")||"";}catch{return "";}}
